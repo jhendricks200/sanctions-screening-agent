@@ -166,7 +166,13 @@ def run_payment(payment: dict) -> dict:
     web_sources: dict = {}
     try:
         try:
-            result = agent.run(payment)
+            try:
+                result = agent.run(payment)
+            except agent.AgentError as first:
+                # One retry, since a single slow model call should not hold a payment. A second failure does.
+                audit(case_id, "agent", "retry", {"error": str(first)[:200]})
+                print(f"[worker] {payment.get('payment_id')} agent retry after: {str(first)[:80]}", flush=True)
+                result = agent.run(payment)
             proposal, web_sources = result["proposal"], result["web_sources"]
             audit(case_id, "agent", "proposed", {"recommendation": proposal.get("recommendation"),
                                                  "tool_calls": result["tool_calls"]})
