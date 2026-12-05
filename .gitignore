@@ -1,0 +1,22 @@
+# secrets
+.env
+*.env
+!.env.example
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# large OFAC data files
+sdn.csv
+alt.csv
+*.csv
+Data/
+data/
+
+# local cache
+cache/
+
+.DS_Store

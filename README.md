@@ -1,0 +1,3 @@
+# Sanctions screening agent
+
+An agent that screens incoming payments for sanctions exposure. It catches direct name matches and alias matches against the OFAC list, clears name collisions by date of birth, and finds hidden ownership, including a sanctioned person who owns 50 percent or more of a recipient that passes name screening (OFAC's 50 Percent Rule), as well as partial ownership and trap cases. The AI investigates and recommends; a deterministic code gate makes the final decision and holds anything uncertain. The demo runs 15 test payments through the pipeline. Built with Gemini, MongoDB and You.com, possibly Archil, at the Agentic Finance Hack in NYC (December 2026). See SPEC.md for the build spec and CASES.md for the real-world cases behind the test set.
