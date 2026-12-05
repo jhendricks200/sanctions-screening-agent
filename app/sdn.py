@@ -3,6 +3,9 @@ import csv
 import re
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
+from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
 from app import config
 
@@ -15,6 +18,7 @@ ALT_COLS = 5
 ENTRIES: dict[int, dict] = {}
 NAMES: list[str] = []      # normalized primary names and aliases
 NAME_ENTS: list[int] = []  # ent_num for each row of NAMES
+OFAC_EXPORTS = "https://sanctionslistservice.ofac.treas.gov/api/PublicationPreview/exports/"
 NAMES_BY_ENT: dict[int, list[str]] = {}  # the same names grouped by entry
 
 
@@ -93,16 +97,18 @@ def parse_files(sdn_path: Path = config.SDN_CSV, alt_path: Path = config.ALT_CSV
     return entries, alias_rows
 
 
-def build_index(entries: list[dict]) -> None:
+def build_index(entries: list[dict], index=None) -> None:
     """Rebuild the in-memory index. Call only when the list is reloaded."""
     from app.screening import normalize
 
-    ENTRIES.clear()
-    NAMES.clear()
-    NAME_ENTS.clear()
-    NAMES_BY_ENT.clear()
+    index = index if index is not None else SimpleNamespace(
+        ENTRIES=ENTRIES, NAMES=NAMES, NAME_ENTS=NAME_ENTS, NAMES_BY_ENT=NAMES_BY_ENT)
+    index.ENTRIES.clear()
+    index.NAMES.clear()
+    index.NAME_ENTS.clear()
+    index.NAMES_BY_ENT.clear()
     for e in entries:
-        ENTRIES[e["ent_num"]] = e
+        index.ENTRIES[e["ent_num"]] = e
         seen = set()
         for name in [e["name"], *e["aliases"]]:
             variants = [name]
@@ -116,9 +122,49 @@ def build_index(entries: list[dict]) -> None:
                 norm = normalize(variant)
                 if norm and norm not in seen:
                     seen.add(norm)
-                    NAMES.append(norm)
-                    NAME_ENTS.append(e["ent_num"])
-                    NAMES_BY_ENT.setdefault(e["ent_num"], []).append(norm)
+                    index.NAMES.append(norm)
+                    index.NAME_ENTS.append(e["ent_num"])
+                    index.NAMES_BY_ENT.setdefault(e["ent_num"], []).append(norm)
+
+
+def isolated_index(entries):
+    """An official download used by a demo must not replace any live index."""
+    index = SimpleNamespace(ENTRIES={}, NAMES=[], NAME_ENTS=[], NAMES_BY_ENT={})
+    build_index(entries, index)
+    return index
+
+
+def _official_download_url(url, filename):
+    """SLS redirects its export endpoint to its exact government S3 bucket."""
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.username or parsed.password or parsed.port not in (None, 443):
+        return False
+    if parsed.hostname == "sanctionslistservice.ofac.treas.gov":
+        return parsed.path == "/api/PublicationPreview/exports/" + filename
+    return (
+        parsed.hostname == "wc2h-sls-prod-public-published.s3.us-gov-west-1.amazonaws.com"
+        and parsed.path.startswith("/Published/")
+        and parsed.path.rsplit("/", 1)[-1].upper() == filename
+    )
+
+
+def _official_source():
+    """Fetch both official exports for the isolated, rules-only batch test."""
+    with tempfile.TemporaryDirectory() as tmp:
+        paths = []
+        for name in ("SDN.CSV", "ALT.CSV"):
+            request = Request(OFAC_EXPORTS + name, headers={"User-Agent": "SanctionsScreeningDemo/1.0", "Cache-Control": "no-cache"})
+            with urlopen(request, timeout=60) as response:
+                data = response.read(25 * 1024 * 1024 + 1)
+                if response.status != 200 or not data or len(data) > 25 * 1024 * 1024:
+                    raise ValueError("invalid official OFAC download")
+                if not _official_download_url(response.url, name):
+                    raise ValueError("unexpected download origin")
+            path = Path(tmp) / name
+            path.write_bytes(data)
+            paths.append(path)
+        entries, aliases = parse_files(*paths)
+    return entries, aliases, "OFAC Sanctions List Service"
 
 
 def render_entry(e: dict) -> str:

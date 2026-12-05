@@ -255,10 +255,13 @@
       setInterval(updateUploadDate, 60000);
     })();
   </script>
+  <aside id="ofac-freshness" hidden role="status" aria-live="polite" style="padding:10px 20px;background:#fff3cd;color:#533f03;border-bottom:1px solid #d6b656">
+    OFAC data: checking import history… Live clearances require verified, current data.
+  </aside>
   <header class="topbar">
     <h1>Sanctions investigator</h1>
     <div class="topbar-right">
-      <span class="conn" title="Gate setting for close name matches with no date-of-birth match">Strictness: {{ strictness }}</span>
+      <span id="risk-policy" class="conn" title="Gate setting for close name matches with no date-of-birth match">Strictness: {{ strictness }}</span>
       <span id="conn" class="conn">connecting…</span>
       <button id="audit-toggle" class="ghost">Audit log</button>
       <label class="reviewer">Reviewer <input id="reviewer" type="text" placeholder="your name" autocomplete="off"></label>
@@ -371,6 +374,42 @@
     b.textContent = text;
   }
   async function refresh() {
+    if (document.body.dataset.demo === "true") {
+    try {
+      const policyResponse = await fetch("/api/risk", { cache: "no-store" });
+      if (policyResponse.ok) {
+        const policy = await policyResponse.json();
+        const applied = policy.profiles.find((p) => p.id === policy.applied);
+        $("risk-policy").textContent = applied ? `Risk: ${applied.label} · ${applied.strictness}` : "Risk: original sample results";
+      }
+    } catch { /* The live application has no demo policy endpoint. */ }
+    const ofac = $("ofac-freshness");
+    try {
+      const info = await getJSON("/api/ofac/status");
+      ofac.hidden = false;
+      $("ofac-upload-date").hidden = true;
+      const date = (value) => value ? new Date(value).toLocaleString() : "not recorded";
+      const age = info.age_hours == null ? "unknown" : `${info.age_hours} hours`;
+      const limit = info.max_age_hours == null ? "invalid policy" : `${info.max_age_hours} hours`;
+      ofac.textContent = `OFAC data: ${info.status.toUpperCase()}${info.mode === "demo" ? " · sample environment" : ""} | Last imported: ${date(info.last_imported_at)} | Downloaded from OFAC: ${date(info.source_checked_at)} | Age: ${age} | Limit: ${limit} | Entries: ${info.entry_count ?? "unknown"}. ${info.reason}`;
+      if (info.mode === "demo" && info.batch_snapshot) {
+        const batch = info.batch_snapshot;
+        ofac.textContent = `OFAC batch snapshot: ${info.batch_snapshot_current ? "CURRENT" : "STALE — rerun to refresh"} · Official source downloaded ${date(batch.source_checked_at)} · ${batch.entry_count} entries. Used for the 100-payment rules test; ownership remains declared fixture data, not verified research.`;
+      } else if (info.mode === "demo" && info.reported_upload_date) {
+        const uploaded = new Date(`${info.reported_upload_date}T12:00:00`);
+        const label = uploaded.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+        const when = info.reported_upload_date === today ? `today — ${label}` : `on ${label}`;
+        ofac.textContent = `OFAC database: Added ${when} (user-confirmed). Official-source verification not recorded.`;
+      }
+      ofac.style.background = info.safe_to_clear ? "#e5f3eb" : "#fff3cd";
+      ofac.style.color = info.safe_to_clear ? "#1f7a4d" : "#533f03";
+    } catch {
+      ofac.textContent = "OFAC data: UNAVAILABLE. Import history could not be checked. Live clearances must remain blocked.";
+      ofac.style.background = "#fde8e6";
+      ofac.style.color = "#b42318";
+    }
+    }
     try {
       const cases = await getJSON("/api/cases");
       state.cases = Array.isArray(cases) ? cases : cases.cases || [];
@@ -651,6 +690,7 @@
     el.className = "case";
     el.innerHTML = `
       ${renderDecideBar(c)}
+      ${c.risk_replay ? `<aside style="margin:12px;padding:10px;background:#fff3cd;color:#533f03">Rules run · ${esc(c.risk_replay.label)} (${esc(c.risk_replay.strictness)}). ${c.risk_replay.evidence === "batch_fixture" ? "100-payment batch: names screened against an official OFAC snapshot. Ownership is declared test-fixture data, not independently verified. No AI investigation was run." : "Uses saved top-match facts, not a new AI investigation or OFAC screening. The original AI recommendation is unchanged."}</aside>` : ""}
       <div class="case-body">
 
         ${hasOwners ? `<section><h3>Who owns it</h3>${renderOwnership(c)}</section>` : ""}

@@ -64,11 +64,12 @@ def nationality_status(party_nat: str | None, list_nats: list[str]) -> str:
     return "match" if any(wanted == n.strip().casefold() for n in list_nats) else "mismatch"
 
 
-def _memory_scores(query: str) -> dict[int, float]:
+def _memory_scores(query: str, index=None) -> dict[int, float]:
     """Scan every name and alias in memory."""
+    index = index if index is not None else sdn
     best: dict[int, float] = {}
-    for _, score, idx in process.extract(query, sdn.NAMES, scorer=fuzz.token_sort_ratio, limit=None):
-        ent = sdn.NAME_ENTS[idx]
+    for _, score, idx in process.extract(query, index.NAMES, scorer=fuzz.token_sort_ratio, limit=None):
+        ent = index.NAME_ENTS[idx]
         if score > best.get(ent, -1):
             best[ent] = score
     return best
@@ -105,21 +106,23 @@ def _scores(query: str) -> dict[int, float]:
     return _memory_scores(query)
 
 
-def screen(name: str, dob: str | None = None, nationality: str | None = None) -> list[dict]:
+def screen(name: str, dob: str | None = None, nationality: str | None = None, *, index=None) -> list[dict]:
     """Top five list candidates by name, best token_sort_ratio across the name and every alias.
 
     Any further candidate at or above NAME_POSSIBLE whose date of birth matches exactly is
     appended, so a common name can never push the real person out of the list.
     """
     query = normalize(name)
-    if not query or not sdn.NAMES:
+    source = index if index is not None else sdn
+    if not query or not source.NAMES:
         return []
-    ranked = sorted(_scores(query).items(), key=lambda kv: (-kv[1], kv[0]))
+    scores = _memory_scores(query, index) if index is not None else _scores(query)
+    ranked = sorted(scores.items(), key=lambda kv: (-kv[1], kv[0]))
     results = []
     for position, (ent, score) in enumerate(ranked):
         if position >= 5 and score < config.NAME_POSSIBLE:
             break
-        e = sdn.ENTRIES[ent]
+        e = source.ENTRIES[ent]
         status = dob_status(dob, e["dobs"])
         if position >= 5 and status != "match":
             continue
