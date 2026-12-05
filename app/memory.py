@@ -70,15 +70,20 @@ async def _remember(text: str) -> None:
         await _cognee.cognify([DATASET])
 
 
-def remember(case_id: str, gate: dict, recipient: dict, entities: list[str]) -> None:
-    """Store a held or gated case. Runs in the background and never blocks a payment."""
+def remember(case_id: str, gate: dict, recipient: dict, entities: list[str], done=None) -> None:
+    """Store a held or gated case. Runs in the background and never blocks a payment.
+    `done(error)` is called when it finishes, with None on success."""
     if not enabled() or gate["tier"] == "clear":
         return
     _start()
-    future = _submit(_remember(note_for(case_id, gate, recipient, entities)))
-    future.add_done_callback(lambda f: print(
-        f"[memory] {case_id} " + (f"not stored: {type(f.exception()).__name__}" if f.exception() else "stored"),
-        flush=True))
+
+    def finished(future):
+        error = future.exception()
+        print(f"[memory] {case_id} " + (f"not stored: {type(error).__name__}" if error else "stored"), flush=True)
+        if done:
+            done(error)
+
+    _submit(_remember(note_for(case_id, gate, recipient, entities))).add_done_callback(finished)
 
 
 async def _notes(name: str) -> list[str]:

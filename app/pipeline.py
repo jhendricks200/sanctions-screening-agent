@@ -208,7 +208,10 @@ def run_payment(payment: dict) -> dict:
     case.pop("_id", None)
     if out.get("memory"):
         try:
-            memory.remember(case_id, out["gate"], out["memory"]["recipient"], out["memory"]["entities"])
+            memory.remember(
+                case_id, out["gate"], out["memory"]["recipient"], out["memory"]["entities"],
+                done=lambda error: audit(case_id, "memory", "not_stored" if error else "stored",
+                                         {"entities": out["memory"]["entities"]}))
         except Exception as exc:  # the decision is already stored; memory is best effort
             print(f"[memory] {case_id} not stored: {type(exc).__name__}", flush=True)
     return case
