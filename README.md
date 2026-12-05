@@ -124,6 +124,8 @@ Run the guided demo, which resets the database, starts its own worker, feeds fiv
 .venv/bin/python -m seed.demo
 ```
 
+`python -m seed.demo --batch` sends the 100 payments in `seed/batch100.json` at once (95 clean payees and 5 known hits, in random order), runs them 6 at a time and prints how many cleared, how many were held, any clean payment wrongly held, any hit missed and the total time.
+
 Or run the pieces yourself: `python -m seed.seed` to reset, `python -m app.worker` to process, `python -m seed.feed` to insert all fifteen payments a few seconds apart.
 
 Tests and the eval:

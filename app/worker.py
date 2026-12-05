@@ -12,7 +12,7 @@ from app import config, db, pipeline, sdn
 TOKEN_FILE = config.ROOT / ".resume_token"
 MAX_RECONNECTS = 3
 POLL_SECONDS = 2
-PARALLEL = 3  # payments processed at once
+PARALLEL = config.WORKER_PARALLEL  # payments processed at once
 
 _pool = ThreadPoolExecutor(max_workers=PARALLEL)
 _queued: set[str] = set()

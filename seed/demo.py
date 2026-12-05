@@ -3,16 +3,21 @@ simulate a wrong model recommendation on Cyto Cord to show the gate does not mov
 
 python -m seed.demo             press Enter to send each payment
 python -m seed.demo --pause 8   send the next one 8 seconds after each decision
+python -m seed.demo --batch     send the 100 payments in seed/batch100.json at once, 6 at a time,
+                                and print a summary: cleared, held, wrongly held, missed, time
 
 It starts its own worker with RESEARCH_MODE=cache_only, so web search is served from disk
 and never touches the venue Wi-Fi. Gemini, MongoDB and Cognee still need a connection.
 Start the page separately: uvicorn app.main:app --port 8000
 """
+import json
 import os
 import subprocess
 import sys
 import threading
 import time
+from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -35,19 +40,24 @@ STEPS = [
 SIMULATE_CASE = "C-0008"
 PAGE_URL = "http://127.0.0.1:8000"
 DECISION_TIMEOUT_S = 90
+BATCH_FILE = Path(__file__).parent / "batch100.json"
+BATCH_PARALLEL = 6
+BATCH_TIMEOUT_S = 1200
 MEMORY_TIMEOUT_S = 60
 
 
-def start_worker() -> subprocess.Popen:
+def start_worker(parallel: int | None = None, quiet: bool = False) -> subprocess.Popen:
     """Our own worker, in cache mode. Its [worker] lines are echoed so the wake time shows."""
     env = {**os.environ, "RESEARCH_MODE": "cache_only", "PYTHONUNBUFFERED": "1"}
+    if parallel:
+        env["WORKER_PARALLEL"] = str(parallel)
     proc = subprocess.Popen([sys.executable, "-m", "app.worker"], cwd=config.ROOT, env=env,
                             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
     ready = threading.Event()
 
     def echo():
         for line in proc.stdout:
-            if line.startswith(("[worker]", "[memory]", "[screening]")):
+            if not quiet and line.startswith(("[worker]", "[memory]", "[screening]")):
                 print("    " + line.rstrip(), flush=True)
             if "change stream open" in line or "polling every" in line:
                 ready.set()
@@ -95,12 +105,76 @@ def simulate_step(number: int, pause: float | None) -> None:
              if held else "UNEXPECTED: the gate did not hold it. Do not present this step."), flush=True)
 
 
+def run_batch() -> None:
+    """Send the whole batch at once, wait for every decision, and score it against the labels."""
+    entries = json.loads(BATCH_FILE.read_text())["payments"]
+    seed.main()
+    sender = seed.load_cases()["sender"]["party_id"]
+    db.parties().insert_many([dict(e["recipient"]) for e in entries if e["recipient"]["party_id"].startswith("B-")])
+    print(f"Starting the worker in cache mode, {BATCH_PARALLEL} payments at a time...", flush=True)
+    worker = start_worker(BATCH_PARALLEL, quiet=True)
+    ids = {"C-" + e["payment"]["payment_id"].split("-")[-1]: e for e in entries}
+    try:
+        started = time.monotonic()
+        db.payments().insert_many([{**e["payment"], "sender_party_id": sender,
+                                    "recipient_party_id": e["recipient"]["party_id"],
+                                    "created_at": datetime.now(timezone.utc), "status": "received"} for e in entries])
+        print(f"Sent {len(entries)} payments.", flush=True)
+        shown = 0
+        while time.monotonic() - started < BATCH_TIMEOUT_S:
+            decided = db.cases().count_documents({"case_id": {"$in": list(ids)}})
+            if decided >= shown + 10 or decided == len(ids):
+                shown = decided
+                print(f"    {decided} of {len(ids)} decided, {time.monotonic() - started:.0f}s", flush=True)
+            if decided == len(ids):
+                break
+            time.sleep(2)
+        elapsed = time.monotonic() - started
+    finally:
+        worker.terminate()
+
+    cases = {c["case_id"]: c for c in db.cases().find({"case_id": {"$in": list(ids)}})}
+    cleared = [i for i, c in cases.items() if c["gate"]["tier"] == "clear"]
+    held = [i for i, c in cases.items() if c["gate"]["tier"] != "clear"]
+    wrongly_held = [i for i in held if ids[i]["label"]["tier"] == "clear"]
+    missed = [i for i in cleared if ids[i]["label"]["tier"] != "clear"]
+    hits = [i for i, e in ids.items() if e["label"]["tier"] != "clear"]
+    undecided = [i for i in ids if i not in cases]
+
+    def line(i):
+        c = cases[i]
+        return (f"      {i} {ids[i]['recipient']['name']}: model {c['model']['recommendation']}, "
+                f"gate {c['gate']['tier']} ({c['gate']['rule']})")
+
+    print(f"\nBatch summary\n  Payments sent: {len(ids)}, decided: {len(cases)}\n"
+          f"  Cleared on their own: {len(cleared)}\n"
+          f"  Held for a person or for review: {len(held)}\n"
+          f"  Hits caught: {len([i for i in hits if i in held])} of {len(hits)}", flush=True)
+    for i in hits:
+        if i in held:
+            print(line(i), flush=True)
+    print(f"  Clean payments wrongly held: {len(wrongly_held)}", flush=True)
+    for i in wrongly_held:
+        print(line(i), flush=True)
+    print(f"  Hits missed: {len(missed)}", flush=True)
+    for i in missed:
+        print(line(i), flush=True)
+    if undecided:
+        print(f"  Not decided within {BATCH_TIMEOUT_S} seconds (not released): {len(undecided)}", flush=True)
+    print(f"  Total time: {elapsed:.0f}s for {len(cases)} payments, "
+          f"{elapsed / max(len(cases), 1):.1f}s each at {BATCH_PARALLEL} in parallel", flush=True)
+
+
 def main() -> None:
     pause = float(sys.argv[sys.argv.index("--pause") + 1]) if "--pause" in sys.argv else None
     running = subprocess.run(["pgrep", "-f", "app.worker"], capture_output=True, text=True).stdout.split()
     if running:
         sys.exit(f"Another worker is running (pid {', '.join(running)}). Stop it first, so every payment "
                  "in the demo is processed in cache mode: pkill -f app.worker")
+
+    if "--batch" in sys.argv:
+        run_batch()
+        return
 
     data = seed.load_cases()
     cases = {c["id"]: c for c in data["cases"] + data.get("extra_cases", [])}
