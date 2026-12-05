@@ -2,6 +2,7 @@
 
 python -m seed.feed            all fifteen, in order, a few seconds apart
 python -m seed.feed C08        one case
+python -m seed.feed C16        the linked-case demo, after C09 has been decided
 """
 import sys
 import time
@@ -27,7 +28,9 @@ def insert(case: dict, sender_id: str) -> None:
 def main() -> None:
     data = load_cases()
     wanted = set(sys.argv[1:])
+    # Extra cases (C16, the linked-case demo) are inserted only when asked for by id.
     cases = [c for c in data["cases"] if not wanted or c["id"] in wanted]
+    cases += [c for c in data.get("extra_cases", []) if c["id"] in wanted]
     for i, case in enumerate(cases):
         if i:
             time.sleep(DELAY_SECONDS)

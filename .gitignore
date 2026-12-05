@@ -22,3 +22,4 @@ cache/
 .resume_token
 
 .DS_Store
+.cognee/

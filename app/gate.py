@@ -138,7 +138,9 @@ def _decide(facts: dict, t: dict) -> dict:
                         f"The {role} {name} matches a listed name (score {score:g}) and no date of birth is available to tell them apart.")
 
     if facts["linked_prior_case"]:
-        return _out("hold", "linked_prior_case", "An entity in this case appears in an earlier held or gated case.")
+        links = "; ".join(f"{l['entity']} appears in {l['case_id']}" for l in facts.get("links") or [])
+        return _out("hold", "linked_prior_case",
+                    "An entity in this case appears in an earlier held or gated case" + (f": {links}." if links else "."))
 
     recipient = _key(facts["recipient"])
     if facts.get("recipient_kind") == "company" and not any(

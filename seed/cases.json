@@ -408,5 +408,37 @@
     ]
    }
   }
+ ],
+ "extra_cases": [
+  {
+   "id": "C16",
+   "type": "Linked prior case (M4 demo, outside the fifteen)",
+   "recipient": {
+    "party_id": "R-16",
+    "name": "Oberlin Logistik GmbH",
+    "kind": "company",
+    "dob": null,
+    "nationality": null,
+    "country": "Germany",
+    "owners": [
+     {
+      "name": "Matthias Oberlin",
+      "kind": "person",
+      "pct": 100,
+      "source": "Customer onboarding file"
+     }
+    ]
+   },
+   "payment": {
+    "payment_id": "P-0016",
+    "amount": 58000,
+    "currency": "USD",
+    "memo": "Warehouse lease Q1"
+   },
+   "label": {
+    "tier": "hold",
+    "rule": "linked_prior_case"
+   }
+  }
  ]
 }

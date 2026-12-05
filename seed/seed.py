@@ -15,7 +15,7 @@ def main() -> None:
     data = load_cases()
     for coll in (db.parties(), db.payments(), db.cases(), db.audit()):
         coll.delete_many({})
-    db.parties().insert_many([data["sender"], *[c["recipient"] for c in data["cases"]]])
+    db.parties().insert_many([data["sender"], *[c["recipient"] for c in data["cases"] + data.get("extra_cases", [])]])
     db.ensure_indexes()
     config.CACHE_DIR.mkdir(exist_ok=True)
     for case in data["cases"]:

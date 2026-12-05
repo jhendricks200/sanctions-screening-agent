@@ -68,6 +68,7 @@ def score(rows: list[dict], key: str) -> dict:
 def main() -> None:
     inject = "--inject" in sys.argv
     config.RESEARCH_MODE = "cache_only"
+    config.CASE_MEMORY = "off"  # each case is judged on its own, so the numbers do not depend on run order
     sdn.ensure_index()
     data = load_cases()
     with ThreadPoolExecutor(max_workers=3) as pool:

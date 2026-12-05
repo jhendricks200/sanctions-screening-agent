@@ -324,3 +324,12 @@ def test_person_recipient_needs_no_owner():
     f = facts()
     f["recipient_kind"] = "person"
     assert rule(f) == "clear"
+
+
+def test_8_linked_prior_case_names_the_link():
+    f = facts(clean_payee(screen("owner", "Matthias Oberlin", cand(40))), [own("Matthias Oberlin", PAYEE, 100)], linked=True)
+    f["recipient_kind"] = "company"
+    f["links"] = [{"entity": "Matthias Oberlin", "case_id": "C-0009"}]
+    out = decide(f)
+    assert (out["tier"], out["rule"]) == ("hold", "linked_prior_case")
+    assert "Matthias Oberlin appears in C-0009" in out["explanation"]

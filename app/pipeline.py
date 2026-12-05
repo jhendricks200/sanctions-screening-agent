@@ -4,11 +4,15 @@ from datetime import datetime, timezone
 
 from rapidfuzz import fuzz
 
-from app import agent, citations, db, gate, screening, sdn
+from app import agent, citations, db, gate, memory, screening, sdn
 
 TIER_OF = {"clear": "clear", "hold": "hold", "escalate": "human_gate"}
 JOINT = re.compile(r"\s+and\s+|\s*&\s*|\s*[;/]\s*", re.I)
 EMPTY_PROPOSAL = {"recommendation": None, "summary": "", "findings": [], "ownership_chain": []}
+
+
+def case_id_of(payment: dict) -> str:
+    return "C-" + str(payment["payment_id"]).split("-")[-1]
 
 
 def now() -> datetime:
@@ -106,9 +110,12 @@ def evaluate(payment: dict, proposal: dict, web_sources: dict) -> dict:
         screens.append({"role": "owner", "name": owner,
                         "candidates": screening.screen(owner, info.get("dob"), info.get("nationality"))})
 
-    gate_facts = {"recipient": recipient["name"], "recipient_kind": recipient.get("kind"), "screens": screens, "ownership": ownership,
+    # Earlier held or gated cases that share the recipient or an owner (never the sender).
+    links = memory.linked([recipient["name"], *owner_info], case_id_of(payment))
+    gate_facts = {"recipient": recipient["name"], "recipient_kind": recipient.get("kind"), "screens": screens,
+                  "ownership": ownership,
                   "citations": [{"verified": f["verified"], "reason": f["reason"]} for f in findings],
-                  "linked_prior_case": False}
+                  "linked_prior_case": bool(links), "links": links}
     decision = gate.decide(gate_facts)
 
     def top(screen: dict) -> dict:
@@ -123,11 +130,13 @@ def evaluate(payment: dict, proposal: dict, web_sources: dict) -> dict:
         "sanctioned_ownership_pct": gate.sanctioned_pct(gate_facts),
         "citations_total": len(findings),
         "citations_verified": sum(1 for f in findings if f["verified"]),
+        "linked_cases": links,
     }
     model = {"recommendation": proposal.get("recommendation"), "summary": proposal.get("summary", ""),
              "findings": findings, "ownership_chain": chain}
     return {"model": model, "facts": facts, "gate_facts": gate_facts, "gate": decision,
-            "parties": {"sender": sender["name"], "recipient": recipient["name"]}}
+            "parties": {"sender": sender["name"], "recipient": recipient["name"]},
+            "memory": {"recipient": recipient, "entities": [recipient["name"], *owner_info]}}
 
 
 def _drafts(case: dict) -> dict:
@@ -152,7 +161,7 @@ def _drafts(case: dict) -> dict:
 
 def run_payment(payment: dict) -> dict:
     """Process one claimed payment end to end and store the case. Never raises."""
-    case_id = "C-" + str(payment["payment_id"]).split("-")[-1]
+    case_id = case_id_of(payment)
     received_at = payment.get("created_at") or now()
     web_sources: dict = {}
     try:
@@ -197,4 +206,9 @@ def run_payment(payment: dict) -> dict:
     db.payments().update_one({"payment_id": payment["payment_id"]}, {"$set": {"status": status}})
     audit(case_id, "gate", "decided", {"tier": tier, "rule": out["gate"]["rule"], "payment_status": status})
     case.pop("_id", None)
+    if out.get("memory"):
+        try:
+            memory.remember(case_id, out["gate"], out["memory"]["recipient"], out["memory"]["entities"])
+        except Exception as exc:  # the decision is already stored; memory is best effort
+            print(f"[memory] {case_id} not stored: {type(exc).__name__}", flush=True)
     return case
