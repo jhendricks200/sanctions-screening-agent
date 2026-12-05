@@ -929,7 +929,7 @@
     if (f.source_type === "web") {
       link = /^https?:\/\//i.test(src) ? `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${esc(hostOf(src))}</a> ${esc(src)}` : esc(src);
     } else if (f.source_type === "sdn") {
-      link = `<a href="/source/sdn/${encodeURIComponent(src)}" target="_blank">OFAC SDN entry ${esc(src)}</a>`;
+      link = `<a href="https://sanctionssearch.ofac.treas.gov/Details.aspx?id=${encodeURIComponent(src)}" target="_blank" rel="noopener noreferrer">OFAC SDN entry ${esc(src)}</a>`;
     } else if (f.source_type === "party") {
       link = `<a href="/source/party/${encodeURIComponent(src)}" target="_blank">Party record ${esc(src)}</a>`;
     } else link = esc(src);
@@ -961,7 +961,7 @@
     if (!s) return "";
     const st = (v) => `<span class="status-${esc(v || "unknown")}">${esc(String(v || "unknown").replace("_", " "))}</span>`;
     return `<tr><td>${esc(label)}</td><td>${esc(s.best_match || "")}</td>
-        <td class="mono">${s.ent_num ? `<a href="/source/sdn/${encodeURIComponent(s.ent_num)}" target="_blank">${esc(s.ent_num)}</a>` : "—"}</td>
+        <td class="mono">${s.ent_num ? `<a href="https://sanctionssearch.ofac.treas.gov/Details.aspx?id=${encodeURIComponent(s.ent_num)}" target="_blank" rel="noopener noreferrer">${esc(s.ent_num)}</a>` : "—"}</td>
         <td class="mono">${esc(s.name_score ?? "")}</td><td>${st(s.dob_status)}</td><td>${st(s.nationality_status)}</td></tr>`;
   }
 
