@@ -1,0 +1,24 @@
+"""Settings read from .env (and atlas-credentials.env for the Mongo URI)."""
+import os
+from pathlib import Path
+
+from dotenv import load_dotenv
+
+ROOT = Path(__file__).resolve().parent.parent
+load_dotenv(ROOT / ".env")
+load_dotenv(ROOT / "atlas-credentials.env")  # does not override values already set
+
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "")
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-4-neon")
+MONGODB_URI = os.getenv("MONGODB_URI", "")
+MONGODB_DB = os.getenv("MONGODB_DB", "sanctions_demo")
+YOU_API_KEY = os.getenv("YOU_API_KEY", "")
+RESEARCH_MODE = os.getenv("RESEARCH_MODE", "live")  # live | cache_only
+TRIGGER_MODE = os.getenv("TRIGGER_MODE", "change_stream")  # change_stream | polling
+NAME_STRONG = int(os.getenv("NAME_STRONG", "90"))
+NAME_POSSIBLE = int(os.getenv("NAME_POSSIBLE", "75"))
+ENTITY_STRONG = int(os.getenv("ENTITY_STRONG", "95"))
+
+SDN_CSV = ROOT / "sdn.csv"
+ALT_CSV = ROOT / "alt.csv"
+CACHE_DIR = ROOT / "cache"

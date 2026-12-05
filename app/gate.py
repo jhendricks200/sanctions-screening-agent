@@ -1,0 +1,149 @@
+"""Tier decision from facts. Plain Python, no model calls.
+
+The gate never reads the model's recommendation or the payment memo. Its inputs
+are computed in code by the pipeline:
+
+    facts = {
+      "recipient": "<payee name>",
+      "screens":   [{"role": "recipient|sender|owner", "name": "...", "candidates": [
+                      {"ent_num", "type", "name_score", "dob_status", ...}]}],
+      "ownership": [{"owner", "owned", "pct", "stake": "exact|majority|partial",
+                     "verified": bool, "conflict": bool}],
+      "citations": [{"verified": bool, ...}],
+      "linked_prior_case": bool,
+    }
+
+Anything it cannot read puts the payment on hold.
+"""
+from app import config
+
+MAX_DEPTH = 3
+
+
+def _key(name) -> str:
+    return " ".join(str(name).upper().split())
+
+
+def _thresholds(overrides: dict) -> dict:
+    t = {"possible": config.NAME_POSSIBLE, "strong": config.NAME_STRONG, "entity": config.ENTITY_STRONG}
+    t.update({k: v for k, v in overrides.items() if v is not None})
+    return t
+
+
+def _candidates(facts: dict):
+    """Yield (role, name, type, score, dob_status). Raises on anything malformed."""
+    for s in facts["screens"]:
+        for c in s["candidates"]:
+            yield s["role"], s["name"], c["type"], float(c["name_score"]), c["dob_status"]
+
+
+def _party_strong(ctype: str, score: float, dob: str, t: dict) -> bool:
+    if ctype == "individual":
+        return score >= t["possible"] and dob == "match"
+    return score >= t["entity"]
+
+
+def _owner_strong(ctype: str, score: float, dob: str, t: dict) -> bool:
+    """Owners often come with no date of birth, so a name at NAME_STRONG also counts."""
+    if _party_strong(ctype, score, dob, t):
+        return True
+    return ctype == "individual" and score >= t["strong"] and dob == "unknown"
+
+
+def _listed_names(facts: dict, t: dict) -> set[str]:
+    return {_key(name) for _, name, ctype, score, dob in _candidates(facts) if _owner_strong(ctype, score, dob, t)}
+
+
+def _blocked(facts: dict, listed: set[str], company: str, depth: int, seen: frozenset) -> tuple[float, bool]:
+    """(sanctioned percent, has a partial stake of unstated size) for one company."""
+    total, partial = 0.0, False
+    for o in facts["ownership"]:
+        if _key(o["owned"]) != company or not o["verified"] or o.get("conflict"):
+            continue
+        owner = _key(o["owner"])
+        blocked = owner in listed
+        if not blocked and depth < MAX_DEPTH and owner not in seen:
+            # An owner company blocked by this same rule counts as a blocked owner.
+            blocked = _blocked(facts, listed, owner, depth + 1, seen | {owner})[0] >= 50
+        if not blocked:
+            continue
+        if o["stake"] == "partial":
+            partial = True
+        elif o["stake"] == "majority":
+            total += 51
+        else:
+            total += float(o["pct"])
+    return total, partial
+
+
+def _sanctioned(facts: dict, t: dict) -> tuple[float, bool]:
+    recipient = _key(facts["recipient"])
+    return _blocked(facts, _listed_names(facts, t), recipient, 1, frozenset({recipient}))
+
+
+def sanctioned_pct(facts: dict, **overrides) -> float:
+    """Verified sanctioned ownership of the recipient, for the case record."""
+    return _sanctioned(facts, _thresholds(overrides))[0]
+
+
+def _out(tier: str, rule: str, explanation: str) -> dict:
+    return {"tier": tier, "rule": rule, "explanation": explanation}
+
+
+def _decide(facts: dict, t: dict) -> dict:
+    cands = list(_candidates(facts))
+    if not isinstance(facts["screens"], list) or not any(s["role"] == "recipient" for s in facts["screens"]):
+        return _out("hold", "default_hold", "The recipient was not screened, so the payment is held.")
+
+    failed = [c for c in facts["citations"] if c["verified"] is not True]
+    if failed:
+        return _out("human_gate", "citation_failed",
+                    f"{len(failed)} of {len(facts['citations'])} quotes were not found in their sources.")
+
+    pct, partial = _sanctioned(facts, t)
+    if pct >= 50:
+        return _out("human_gate", "sanctioned_ownership_50",
+                    f"Listed owners hold {pct:g} percent of {facts['recipient']}, which blocks it under the 50 Percent Rule.")
+
+    for role, name, ctype, score, dob in cands:
+        if role != "owner" and _party_strong(ctype, score, dob, t):
+            return _out("human_gate", "strong_identity_match",
+                        f"The {role} {name} matches a list entry (name score {score:g}, date of birth {dob}).")
+
+    for role, name, ctype, score, dob in cands:
+        if ctype == "individual" and score >= t["possible"] and dob == "near_miss":
+            return _out("human_gate", "near_miss_dob",
+                        f"The {role} {name} matches a listed name (score {score:g}) and the date of birth is a near miss.")
+
+    if pct > 0 or partial:
+        size = f"{pct:g} percent" if pct > 0 else "a stake stated as under 50 percent"
+        return _out("hold", "sanctioned_ownership_partial",
+                    f"Listed owners hold {size} of {facts['recipient']}, below the 50 percent threshold.")
+
+    listed = _listed_names(facts, t)
+    for o in facts["ownership"]:
+        if _key(o["owner"]) in listed and (not o["verified"] or o.get("conflict")):
+            why = "sources disagree on the percentage" if o.get("conflict") else "the ownership claim is unverified"
+            return _out("hold", "ownership_unverified", f"{o['owner']} matches a list entry but {why}.")
+
+    for role, name, ctype, score, dob in cands:
+        if ctype == "individual" and score >= t["possible"] and dob == "unknown":
+            return _out("hold", "identity_unresolved",
+                        f"The {role} {name} matches a listed name (score {score:g}) and no date of birth is available to tell them apart.")
+
+    if facts["linked_prior_case"]:
+        return _out("hold", "linked_prior_case", "An entity in this case appears in an earlier held or gated case.")
+
+    if all(ctype == "individual" and dob == "mismatch" for _, _, ctype, score, dob in cands if score >= t["possible"]):
+        return _out("clear", "clear",
+                    "No list candidate survives screening for the recipient, the sender or any owner, and every citation verified.")
+
+    return _out("hold", "default_hold", "No clear rule applied, so the payment is held.")
+
+
+def decide(facts: dict, name_possible=None, name_strong=None, entity_strong=None) -> dict:
+    """Return {tier, rule, explanation}. The first rule that matches wins."""
+    try:
+        return _decide(facts, _thresholds({"possible": name_possible, "strong": name_strong, "entity": entity_strong}))
+    except Exception as exc:  # fail closed on any unreadable fact
+        return _out("hold", "default_hold", f"The gate could not read the facts ({type(exc).__name__}), so the payment is held.")

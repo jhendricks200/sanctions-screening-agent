@@ -8,6 +8,7 @@ __pycache__/
 *.pyc
 .venv/
 venv/
+.pytest_cache/
 
 # large OFAC data files
 sdn.csv
@@ -16,7 +17,8 @@ alt.csv
 Data/
 data/
 
-# local cache
+# local cache and worker state
 cache/
+.resume_token
 
 .DS_Store

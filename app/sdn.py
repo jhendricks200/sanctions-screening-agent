@@ -1,0 +1,164 @@
+"""Parse the OFAC files, load them into Mongo, and hold the in-memory name index."""
+import csv
+import re
+from pathlib import Path
+
+from app import config
+
+MONTHS = {m: i + 1 for i, m in enumerate(
+    ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"])}
+SDN_COLS = 12
+ALT_COLS = 5
+
+# In-memory index. Screening scans these and never queries Mongo per call.
+ENTRIES: dict[int, dict] = {}
+NAMES: list[str] = []      # normalized primary names and aliases
+NAME_ENTS: list[int] = []  # ent_num for each row of NAMES
+
+
+def _clean(value: str) -> str:
+    value = value.strip()
+    return "" if value == "-0-" else value
+
+
+def _parse_date(text: str) -> str | None:
+    """'12 Jan 1970' -> '1970-01-12', 'Jan 1970' -> '1970-01', '1970' -> '1970'."""
+    text = text.strip().rstrip(".")
+    m = re.fullmatch(r"(\d{1,2}) ([A-Za-z]{3}) (\d{4})", text)
+    if m and m.group(2).lower() in MONTHS:
+        return f"{m.group(3)}-{MONTHS[m.group(2).lower()]:02d}-{int(m.group(1)):02d}"
+    m = re.fullmatch(r"([A-Za-z]{3}) (\d{4})", text)
+    if m and m.group(1).lower() in MONTHS:
+        return f"{m.group(2)}-{MONTHS[m.group(1).lower()]:02d}"
+    if re.fullmatch(r"\d{4}", text):
+        return text
+    return None
+
+
+def parse_remarks(remarks: str) -> tuple[list[str], list[str]]:
+    """Pull every date of birth and nationality out of the free-text Remarks column."""
+    dobs: list[str] = []
+    nationalities: list[str] = []
+    for part in remarks.split(";"):
+        part = re.sub(r"^alt\.\s+", "", part.strip().rstrip("."), flags=re.I)
+        m = re.match(r"^DOB\s+(?:circa\s+)?(.+)$", part, re.I)
+        if m:
+            pieces = [_parse_date(p) for p in re.split(r"\s+to\s+", m.group(1))]
+            pieces = [p for p in pieces if p]
+            if len(pieces) == 2 and all(len(p) == 4 for p in pieces):
+                pieces = [str(y) for y in range(int(pieces[0]), int(pieces[1]) + 1)]
+            for p in pieces:
+                if p not in dobs:
+                    dobs.append(p)
+            continue
+        m = re.match(r"^(?:nationality|citizen)\s+(.+)$", part, re.I)
+        if m and m.group(1).strip() not in nationalities:
+            nationalities.append(m.group(1).strip())
+    return dobs, nationalities
+
+
+def parse_files(sdn_path: Path = config.SDN_CSV, alt_path: Path = config.ALT_CSV) -> tuple[list[dict], int]:
+    """Return (entries, alias_row_count). Neither file has a header row."""
+    aliases: dict[int, list[str]] = {}
+    alias_rows = 0
+    with open(alt_path, newline="", encoding="latin-1") as f:
+        for row in csv.reader(f):
+            if len(row) < ALT_COLS:  # trailing DOS end-of-file line
+                continue
+            alias_rows += 1
+            name = _clean(row[3])
+            if name:
+                aliases.setdefault(int(row[0]), []).append(name)
+
+    entries = []
+    with open(sdn_path, newline="", encoding="latin-1") as f:
+        for row in csv.reader(f):
+            if len(row) < SDN_COLS:
+                continue
+            ent_num = int(row[0])
+            remarks = _clean(row[11])
+            dobs, nationalities = parse_remarks(remarks)
+            entries.append({
+                "ent_num": ent_num,
+                "name": _clean(row[1]),
+                "type": _clean(row[2]).lower() or "entity",
+                "program": _clean(row[3]),
+                "aliases": aliases.get(ent_num, []),
+                "dobs": dobs,
+                "nationalities": nationalities,
+                "remarks": remarks,
+            })
+    return entries, alias_rows
+
+
+def build_index(entries: list[dict]) -> None:
+    """Rebuild the in-memory index. Call only when the list is reloaded."""
+    from app.screening import normalize
+
+    ENTRIES.clear()
+    NAMES.clear()
+    NAME_ENTS.clear()
+    for e in entries:
+        ENTRIES[e["ent_num"]] = e
+        for name in [e["name"], *e["aliases"]]:
+            norm = normalize(name)
+            if norm:
+                NAMES.append(norm)
+                NAME_ENTS.append(e["ent_num"])
+
+
+def render_entry(e: dict) -> str:
+    """The text an 'sdn' citation is checked against."""
+    lines = [
+        f"SDN entry {e['ent_num']}: {e['name']}",
+        f"Type: {e['type']}",
+        f"Program: {e['program']}",
+    ]
+    if e["aliases"]:
+        lines.append("Also known as: " + "; ".join(e["aliases"]))
+    if e["dobs"]:
+        lines.append("Date of birth: " + "; ".join(e["dobs"]))
+    if e["nationalities"]:
+        lines.append("Nationality: " + "; ".join(e["nationalities"]))
+    if e["remarks"]:
+        lines.append("Remarks: " + e["remarks"])
+    return "\n".join(lines)
+
+
+def load() -> dict:
+    """Parse the CSVs, replace sdn_entries in Mongo, rebuild the index, return counts."""
+    from app import db
+
+    entries, alias_rows = parse_files()
+    coll = db.sdn_entries()
+    coll.delete_many({})
+    coll.insert_many(entries)
+    for e in entries:
+        e.pop("_id", None)
+    db.ensure_indexes()
+    build_index(entries)
+    individuals = [e for e in entries if e["type"] == "individual"]
+    return {
+        "rows": len(entries),
+        "individuals": len(individuals),
+        "individuals_with_dob": sum(1 for e in individuals if e["dobs"]),
+        "alias_rows": alias_rows,
+        "in_mongo": coll.count_documents({}),
+    }
+
+
+def ensure_index() -> None:
+    """At startup: build the index from Mongo, the system of record."""
+    if ENTRIES:
+        return
+    from app import db
+
+    entries = list(db.sdn_entries().find({}, {"_id": 0}))
+    if not entries:
+        raise RuntimeError("sdn_entries is empty. Run: python -m app.sdn")
+    build_index(entries)
+
+
+if __name__ == "__main__":
+    for key, value in load().items():
+        print(f"{key}: {value}")
