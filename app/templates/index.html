@@ -95,9 +95,16 @@
 
   .own-wrap { border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
   .own-tree { display: flex; flex-direction: column; align-items: center; width: max-content; min-width: 100%; margin: 0 auto; }
-  .own-owners { display: flex; gap: 12px; justify-content: center; align-items: flex-end; }
+  .own-owners { display: flex; justify-content: center; align-items: stretch; }
+  .own-owners + .box { margin-top: 12px; position: relative; }
+  .own-owners + .box::before { content: ""; position: absolute; left: 50%; top: -14px; height: 12px; border-left: 1px solid #92969d; }
+  .own-branch { position: relative; padding: 0 6px; justify-content: flex-end; }
+  .own-branch::after { content: ""; position: absolute; bottom: 0; left: 0; right: 0; border-bottom: 1px solid #92969d; }
+  .own-branch:first-child::after { left: 50%; }
+  .own-branch:last-child::after { right: 50%; }
+  .own-branch:only-child::after { display: none; }
   .own-branch { display: flex; flex-direction: column; align-items: center; }
-  .own-edge { display: flex; flex-direction: column; align-items: center; margin: 4px 0; }
+  .own-edge { display: flex; flex-direction: column; align-items: center; margin-top: 4px; }
   .own-edge .line { width: 2px; height: 16px; background: #b9bcc2; }
   .own-edge .head { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #b9bcc2; }
   .own-edge .pct { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); text-decoration: none; color: var(--ink); white-space: nowrap; }
@@ -109,8 +116,8 @@
   .box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 120px; max-width: 200px; text-align: center; background: #fff; }
   .box .name { font-weight: 600; }
   .box .sub { font-size: 11px; color: var(--muted); }
-  .box.sanctioned { border: 2px solid var(--gate); background: var(--gate-bg); }
-  .box.sanctioned .sub { color: var(--gate); font-weight: 600; }
+  .box.sanctioned { border: 2px solid var(--gate); background: var(--gate); color: #fff; }
+  .box.sanctioned .sub { color: #fff; font-weight: 600; }
   .box.possible { border: 2px solid var(--hold); background: var(--hold-bg); }
   .box.uncited { border-style: dashed; }
   .box.recipient { border: 2px solid var(--accent); }
@@ -303,6 +310,13 @@
   .landing-copy p { color: #bec9e5; max-width: 27ch; margin: 25px 0; font-size: 17px; }
   .landing-copy .launch { pointer-events: auto; background: #b1c0ff; color: #121c39; border-color: transparent; }
   .landing-copy .launch:hover { background: #d3dcff; }
+  .landing-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .landing .ownership-launch {
+    padding: 12px 16px; border: 1px solid #bbcaff66; border-radius: 99px;
+    background: #172442; color: #d8e3ff; font-weight: 650; opacity: 1; cursor: pointer; text-decoration: none; pointer-events: auto;
+  }
+  .landing .ownership-launch:hover { background: #1f3058; }
+
   .screening-scene {
     position: absolute; inset: 0 0 0 30%; display: grid; grid-template-rows: 1fr auto;
   }
@@ -356,10 +370,13 @@
   .case-nav button { padding: 4px 9px; border-color: #dee3f3; border-radius: 999px; color: #364682; background: #f4f6fc; font-size: 12px; }
   .case-nav button:hover { background: #e7ecfc; border-color: #afbbe6; }
   .case-body h3 { font-size: 17px; font-weight: 650; letter-spacing: -.025em; }
+  .layout .own-wrap {
     background-color: #f6f8fd;
     background-image: radial-gradient(#b8c5e4 1px, transparent 1px);
     background-size: 16px 16px;
   }
+  .layout .own-meter { background: #fff; border: 1px solid #e2e7f4; border-radius: 8px; padding: 8px 10px; }
+  .layout .own-wrap .box.recipient:not(.blocked) { border-color: #566bbc; background: #edf0ff; }
   .case-body details.fold > summary { padding-block: 9px; color: var(--workspace-ink); }
   .case-body details.fold > summary::after { content: "+"; font-size: 17px; line-height: 1; transform: none; }
   .case-body details.fold[open] > summary::after { content: "\2212"; }
@@ -450,6 +467,8 @@
   .case-nav button:hover { background: #e0ecfb; border-color: #b9cfea; }
   .case-nav-heading { display: none; }
   .layout .case-body h3 { font-family: Georgia, serif; font-size: 22px; font-weight: 500; }
+  .layout .own-wrap { background: #edf4fe; border-radius: 4px; }
+  .layout .own-meter { border-radius: 4px; }
   .case-body details.fold { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin-top: 0; }
   .case-body details.fold:first-of-type { border-top: 1px solid var(--line); margin-top: 18px; }
   .case-body details.fold > summary { padding: 11px 0; }
@@ -530,7 +549,10 @@
       <div class="landing-copy">
         <h1 id="landing-title">Sanctions <span>screening</span></h1>
         <p>Trace who owns a payee and see what changes a payment decision.</p>
-        <a class="launch" href="#dashboard">Open dashboard <span aria-hidden="true">&rarr;</span></a>
+        <div class="landing-actions">
+          <a class="launch" href="#dashboard">Open dashboard <span aria-hidden="true">&rarr;</span></a>
+          <a class="ownership-launch" id="ownership-link" href="https://8001--main--clearhold-72eb--leylaguliyeva.coder.c1.workshop.cdr.dev" target="_blank" rel="noopener">Who owns this company? <span aria-hidden="true">&rarr;</span></a>
+        </div>
       </div>
       <section class="screening-scene" aria-label="Interactive sample payments">
         <canvas class="screening-canvas" aria-hidden="true"></canvas>
@@ -549,6 +571,12 @@
       </section>
     </div>
   </section>
+  <script>
+    (() => {
+      const h = location.hostname;
+      if (h === "localhost" || h === "127.0.0.1") document.getElementById("ownership-link").href = `${location.protocol}//${h}:8001/`;
+    })();
+  </script>
   <header class="topbar" hidden>
     <h1><a class="home-link" href="#">Sanctions investigator</a></h1>
     <div class="topbar-right">
@@ -864,13 +892,13 @@
     const edgeHtml = (e) => {
       const listed = screenLevel(ownerScreen(c, e.owner)) === "listed";
       const unverified = e.verified === false;
-      let label = e.uncited ? "stake not cited" : pct(e.pct);
-      if (!e.uncited && e.stake === "majority") label = "majority";
-      if (!e.uncited && e.stake === "partial") label = "under 50%";
-      if (unverified) label += " · unverified";
+      let label = e.pct == null ? "Stake unknown" : pct(e.pct);
+      if (e.pct == null && e.stake === "majority") label = "Over 50%";
+      if (e.pct == null && e.stake === "partial") label = "Under 50%";
+      if (unverified) label += " (unverified)";
       const linkable = Number.isInteger(e.finding_index);
       const pill = linkable
-        ? `<a href="#" class="pct" data-finding="${e.finding_index}" title="Show the quote behind this stake (finding ${e.finding_index + 1})">${esc(label)}</a>`
+        ? `<button type="button" class="pct" data-finding="${e.finding_index}" title="Show the quote behind this stake (finding ${e.finding_index + 1})">${esc(label)}</button>`
         : `<span class="pct">${esc(label)}</span>`;
       return `<div class="own-edge ${listed && !unverified ? "sanctioned" : ""} ${unverified || e.uncited ? "unverified" : ""}">
           <span class="line"></span>${pill}<span class="line"></span><span class="head"></span></div>`;

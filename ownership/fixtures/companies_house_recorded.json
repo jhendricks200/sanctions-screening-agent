@@ -1,0 +1,275 @@
+{
+ "/company/00185647": {
+  "data": {
+   "company_name": "J SAINSBURY PLC",
+   "company_number": "00185647",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/00185647/exemptions": {
+  "data": {
+   "exemptions": {
+    "disclosure_transparency_rules_chapter_five_applies": {
+     "exemption_type": "disclosure-transparency-rules-chapter-five-applies",
+     "items": [
+      {
+       "exempt_from": "2016-07-25",
+       "exempt_to": "2023-02-02"
+      }
+     ]
+    },
+    "psc_exempt_as_trading_on_uk_regulated_market": {
+     "exemption_type": "psc-exempt-as-trading-on-uk-regulated-market",
+     "items": [
+      {
+       "exempt_from": "2017-07-25"
+      }
+     ]
+    }
+   }
+  },
+  "status": 200
+ },
+ "/company/00185647/persons-with-significant-control": {
+  "data": {
+   "active_count": 0,
+   "items": [],
+   "total_results": 0
+  },
+  "status": 200
+ },
+ "/company/00243011": {
+  "data": {
+   "company_name": "TESCO HOLDINGS LIMITED",
+   "company_number": "00243011",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/00243011/persons-with-significant-control": {
+  "data": {
+   "active_count": 1,
+   "items": [
+    {
+     "ceased": false,
+     "identification": {
+      "country_registered": "England",
+      "legal_authority": "United Kingdom (England)",
+      "legal_form": "Public Limited Company",
+      "place_registered": "Companies House",
+      "registration_number": "00445790"
+     },
+     "kind": "corporate-entity-person-with-significant-control",
+     "name": "Tesco Plc",
+     "natures_of_control": [
+      "ownership-of-shares-75-to-100-percent",
+      "voting-rights-75-to-100-percent",
+      "right-to-appoint-and-remove-directors"
+     ],
+     "notified_on": "2016-04-06"
+    }
+   ],
+   "total_results": 1
+  },
+  "status": 200
+ },
+ "/company/00445790": {
+  "data": {
+   "company_name": "TESCO PLC",
+   "company_number": "00445790",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/00445790/exemptions": {
+  "data": {
+   "exemptions": {
+    "disclosure_transparency_rules_chapter_five_applies": {
+     "exemption_type": "disclosure-transparency-rules-chapter-five-applies",
+     "items": [
+      {
+       "exempt_from": "2017-06-07",
+       "exempt_to": "2023-02-02"
+      }
+     ]
+    },
+    "psc_exempt_as_trading_on_uk_regulated_market": {
+     "exemption_type": "psc-exempt-as-trading-on-uk-regulated-market",
+     "items": [
+      {
+       "exempt_from": "2018-06-18"
+      }
+     ]
+    }
+   }
+  },
+  "status": 200
+ },
+ "/company/00445790/persons-with-significant-control": {
+  "data": {
+   "active_count": 0,
+   "items": [],
+   "total_results": 0
+  },
+  "status": 200
+ },
+ "/company/00519500": {
+  "data": {
+   "company_name": "TESCO STORES LIMITED",
+   "company_number": "00519500",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/00519500/persons-with-significant-control": {
+  "data": {
+   "active_count": 1,
+   "items": [
+    {
+     "ceased": false,
+     "identification": {
+      "country_registered": "England",
+      "legal_authority": "United Kingdom (England)",
+      "legal_form": "Limited By Shares",
+      "place_registered": "Companies House",
+      "registration_number": "00243011"
+     },
+     "kind": "corporate-entity-person-with-significant-control",
+     "name": "Tesco Holdings Limited",
+     "natures_of_control": [
+      "ownership-of-shares-75-to-100-percent",
+      "voting-rights-75-to-100-percent",
+      "right-to-appoint-and-remove-directors"
+     ],
+     "notified_on": "2016-04-06"
+    }
+   ],
+   "total_results": 1
+  },
+  "status": 200
+ },
+ "/company/03261722": {
+  "data": {
+   "company_name": "SAINSBURY'S SUPERMARKETS LTD",
+   "company_number": "03261722",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/03261722/persons-with-significant-control": {
+  "data": {
+   "active_count": 1,
+   "items": [
+    {
+     "ceased": false,
+     "identification": {
+      "country_registered": "England",
+      "legal_authority": "England And Wales",
+      "legal_form": "Private Limited Company",
+      "place_registered": "Companies House",
+      "registration_number": "16565950"
+     },
+     "kind": "corporate-entity-person-with-significant-control",
+     "name": "Sainsbury's Holdings Limited",
+     "natures_of_control": [
+      "ownership-of-shares-75-to-100-percent",
+      "voting-rights-75-to-100-percent",
+      "right-to-appoint-and-remove-directors"
+     ],
+     "notified_on": "2025-09-12"
+    },
+    {
+     "ceased": true,
+     "identification": {
+      "country_registered": "England",
+      "legal_authority": "Companies Act 2006",
+      "legal_form": "Public Limited Company",
+      "place_registered": "Companies House",
+      "registration_number": "00185647"
+     },
+     "kind": "corporate-entity-person-with-significant-control",
+     "name": "J Sainsbury Plc",
+     "natures_of_control": [
+      "ownership-of-shares-75-to-100-percent",
+      "voting-rights-75-to-100-percent",
+      "right-to-appoint-and-remove-directors"
+     ],
+     "notified_on": "2016-04-06"
+    }
+   ],
+   "total_results": 2
+  },
+  "status": 200
+ },
+ "/company/03977902": {
+  "data": {
+   "company_name": "GOOGLE UK LIMITED",
+   "company_number": "03977902",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/03977902/persons-with-significant-control": {
+  "data": {
+   "active_count": 1,
+   "items": [
+    {
+     "ceased": false,
+     "identification": {
+      "country_registered": "Delaware",
+      "legal_authority": "Delaware Secretary Of State",
+      "legal_form": "Corporate",
+      "place_registered": "Delaware",
+      "registration_number": "5786925"
+     },
+     "kind": "corporate-entity-person-with-significant-control",
+     "name": "Alphabet, Inc.",
+     "natures_of_control": [
+      "ownership-of-shares-75-to-100-percent",
+      "voting-rights-75-to-100-percent",
+      "right-to-appoint-and-remove-directors"
+     ],
+     "notified_on": "2016-04-06"
+    }
+   ],
+   "total_results": 1
+  },
+  "status": 200
+ },
+ "/company/16565950": {
+  "data": {
+   "company_name": "SAINSBURY'S HOLDINGS LIMITED",
+   "company_number": "16565950",
+   "company_status": "active"
+  },
+  "status": 200
+ },
+ "/company/16565950/persons-with-significant-control": {
+  "data": {
+   "active_count": 1,
+   "items": [
+    {
+     "ceased": false,
+     "identification": {
+      "country_registered": "United Kingdom",
+      "legal_authority": "Companies Act 2006",
+      "legal_form": "Public Limited Company",
+      "place_registered": "Uk Register Of Companies",
+      "registration_number": "00185647"
+     },
+     "kind": "corporate-entity-person-with-significant-control",
+     "name": "J Sainsbury Plc",
+     "natures_of_control": [
+      "ownership-of-shares-75-to-100-percent",
+      "voting-rights-75-to-100-percent",
+      "right-to-appoint-and-remove-directors"
+     ],
+     "notified_on": "2025-07-07"
+    }
+   ],
+   "total_results": 1
+  },
+  "status": 200
+ }
+}
