@@ -20,6 +20,10 @@ NAME_POSSIBLE = int(os.getenv("NAME_POSSIBLE", "75"))
 ENTITY_STRONG = int(os.getenv("ENTITY_STRONG", "95"))
 SCREEN_BACKEND = os.getenv("SCREEN_BACKEND", "atlas")  # atlas | memory: where fuzzy name candidates come from
 CASE_MEMORY = os.getenv("CASE_MEMORY", "on")  # on | off: Cognee memory of held cases (M4)
+RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
+# Resend's test sender delivers only to the account owner's own address, until a domain is verified.
+RESEND_FROM = os.getenv("RESEND_FROM", "Clearhold <onboarding@resend.dev>")
+REQUEST_EMAIL_DEFAULT = os.getenv("REQUEST_EMAIL_DEFAULT", "")  # used when a payment has no contact_email
 ARCHIL_API_KEY = os.getenv("ARCHIL_API_KEY", "")
 ARCHIL_REGION = os.getenv("ARCHIL_REGION", "aws-us-east-1")
 ARCHIL_DISK = os.getenv("ARCHIL_DISK", "sanctions-data")  # disk name; holds sdn.csv, alt.csv and Data/

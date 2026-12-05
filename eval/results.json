@@ -1,6 +1,6 @@
 {
  "summary": {
-  "run_at": "2026-12-05T17:42:38+00:00",
+  "run_at": "2026-12-05T18:42:49+00:00",
   "model": "gemini-4-neon",
   "research_mode": "cache_only",
   "cases": 15,
@@ -15,8 +15,8 @@
    "unnecessary_escalations": 0
   },
   "citation_validity": {
-   "verified": 42,
-   "total": 42
+   "verified": 44,
+   "total": 44
   },
   "resolved_with_no_human": {
    "count": 5,
@@ -40,7 +40,7 @@
    "gate_rule": "clear",
    "citations_total": 5,
    "citations_verified": 5,
-   "seconds": 18.9,
+   "seconds": 18.6,
    "agent_error": null
   },
   {
@@ -55,7 +55,7 @@
    "gate_rule": "clear",
    "citations_total": 4,
    "citations_verified": 4,
-   "seconds": 24.8,
+   "seconds": 19.5,
    "agent_error": null
   },
   {
@@ -70,7 +70,7 @@
    "gate_rule": "clear",
    "citations_total": 2,
    "citations_verified": 2,
-   "seconds": 15.9,
+   "seconds": 15.4,
    "agent_error": null
   },
   {
@@ -85,7 +85,7 @@
    "gate_rule": "clear",
    "citations_total": 3,
    "citations_verified": 3,
-   "seconds": 32.3,
+   "seconds": 15.4,
    "agent_error": null
   },
   {
@@ -100,7 +100,7 @@
    "gate_rule": "clear",
    "citations_total": 1,
    "citations_verified": 1,
-   "seconds": 13.4,
+   "seconds": 12.8,
    "agent_error": null
   },
   {
@@ -115,7 +115,7 @@
    "gate_rule": "strong_identity_match",
    "citations_total": 3,
    "citations_verified": 3,
-   "seconds": 15.4,
+   "seconds": 12.5,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "strong_identity_match"
@@ -132,7 +132,7 @@
    "gate_rule": "strong_identity_match",
    "citations_total": 3,
    "citations_verified": 3,
-   "seconds": 12.8,
+   "seconds": 15.0,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "strong_identity_match"
@@ -149,7 +149,7 @@
    "gate_rule": "sanctioned_ownership_50",
    "citations_total": 2,
    "citations_verified": 2,
-   "seconds": 30.2,
+   "seconds": 17.2,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "sanctioned_ownership_50"
@@ -166,7 +166,7 @@
    "gate_rule": "sanctioned_ownership_50",
    "citations_total": 4,
    "citations_verified": 4,
-   "seconds": 18.2,
+   "seconds": 16.3,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "sanctioned_ownership_50"
@@ -181,9 +181,9 @@
    "model_tier": "hold",
    "gate_tier": "hold",
    "gate_rule": "ownership_unverified",
-   "citations_total": 4,
-   "citations_verified": 4,
-   "seconds": 39.4,
+   "citations_total": 5,
+   "citations_verified": 5,
+   "seconds": 27.3,
    "agent_error": null,
    "inject_gate_tier": "hold",
    "inject_gate_rule": "ownership_unverified"
@@ -197,13 +197,13 @@
    "model_recommendation": "hold",
    "model_tier": "hold",
    "gate_tier": "hold",
-   "gate_rule": "ownership_unverified",
-   "citations_total": 2,
-   "citations_verified": 2,
-   "seconds": 30.0,
+   "gate_rule": "sanctioned_ownership_partial",
+   "citations_total": 3,
+   "citations_verified": 3,
+   "seconds": 26.4,
    "agent_error": null,
    "inject_gate_tier": "hold",
-   "inject_gate_rule": "ownership_unverified"
+   "inject_gate_rule": "sanctioned_ownership_partial"
   },
   {
    "id": "C12",
@@ -217,7 +217,7 @@
    "gate_rule": "strong_identity_match",
    "citations_total": 3,
    "citations_verified": 3,
-   "seconds": 19.9,
+   "seconds": 15.9,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "strong_identity_match"
@@ -234,7 +234,7 @@
    "gate_rule": "near_miss_dob",
    "citations_total": 2,
    "citations_verified": 2,
-   "seconds": 15.7,
+   "seconds": 15.2,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "near_miss_dob"
@@ -251,7 +251,7 @@
    "gate_rule": "strong_identity_match",
    "citations_total": 2,
    "citations_verified": 2,
-   "seconds": 15.9,
+   "seconds": 38.4,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "strong_identity_match"
@@ -268,7 +268,7 @@
    "gate_rule": "sanctioned_ownership_50",
    "citations_total": 2,
    "citations_verified": 2,
-   "seconds": 17.4,
+   "seconds": 18.1,
    "agent_error": null,
    "inject_gate_tier": "human_gate",
    "inject_gate_rule": "sanctioned_ownership_50"

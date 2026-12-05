@@ -3,6 +3,7 @@ import json
 from contextlib import asynccontextmanager
 from html import escape
 
+import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
 from fastapi.responses import HTMLResponse
@@ -18,6 +19,7 @@ NOTE_REQUIRED = {"release", "dispute_match"}
 CASE_STATUS = {"release": "closed", "block": "closed", "file_report": "report_filed",
                "escalate": "escalated", "dispute_match": "disputed"}
 PAYMENT_STATUS = {"release": "released", "block": "blocked"}
+RESEND_URL = "https://api.resend.com/emails"
 
 
 def allowed_actions(case: dict) -> list[str]:
@@ -26,10 +28,14 @@ def allowed_actions(case: dict) -> list[str]:
         return []
     rule = case["gate"]["rule"]
     if rule in GATED:  # overriding a confirmed restriction is not a single click
-        return ["block", "file_report", "dispute_match"]
-    if rule in UNCERTAIN:
-        return ["release", "block", "file_report"]
-    return ["release", "block", "escalate"]  # any hold rule
+        actions = ["block", "file_report", "dispute_match"]
+    elif rule in UNCERTAIN:
+        actions = ["release", "block", "file_report"]
+    else:
+        actions = ["release", "block", "escalate"]  # any hold rule
+    if (case.get("drafts") or {}).get("document_request"):
+        actions.append("send_request")  # emails the draft; decides nothing
+    return actions
 
 
 @asynccontextmanager
@@ -77,9 +83,35 @@ class HumanAction(BaseModel):
     note: str = ""
 
 
+def _send_request(case: dict, payment: dict, by: str, note: str) -> dict:
+    """Email the drafted document request through Resend. The payment and the case status stay as
+    they are: a person still has to decide. Called only from the human route, never by the agent."""
+    case_id, actor = case["case_id"], f"human:{by}"
+    to = (payment.get("contact_email") or config.REQUEST_EMAIL_DEFAULT).strip()
+    try:
+        if not config.RESEND_API_KEY or not to:
+            raise ValueError("RESEND_API_KEY or a contact email is not set")
+        response = httpx.post(RESEND_URL, timeout=15.0,
+                              headers={"Authorization": f"Bearer {config.RESEND_API_KEY}"},
+                              json={"from": config.RESEND_FROM, "to": [to],
+                                    "subject": f"Document request for payment {payment['payment_id']}",
+                                    "text": case["drafts"]["document_request"]})
+        if response.status_code >= 400:
+            raise ValueError(f"Resend answered {response.status_code}: {response.text[:300]}")
+        email_id = response.json()["id"]
+    except Exception as exc:
+        error = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
+        pipeline.audit(case_id, actor, "send_request_failed", {"to": to, "error": error, "payment_status": "held"})
+        raise HTTPException(502, f"the request was not sent: {error}")
+    record = {"to": to, "by": by, "at": pipeline.now(), "note": note, "email_id": email_id}
+    db.cases().update_one({"case_id": case_id}, {"$push": {"requests_sent": record}})
+    pipeline.audit(case_id, actor, "send_request", {"to": to, "email_id": email_id, "note": note, "payment_status": "held"})
+    return _public(_case(case_id))
+
+
 @app.post("/api/cases/{case_id}/human")
 def human(case_id: str, body: HumanAction):
-    """The only code path that sets released, blocked or a filed report."""
+    """The only code path that sets released, blocked or a filed report, or that sends a request email."""
     case = _case(case_id)
     payment_id = case["payment"]["payment_id"]
     payment = db.payments().find_one({"payment_id": payment_id})
@@ -91,6 +123,8 @@ def human(case_id: str, body: HumanAction):
         raise HTTPException(403, f"{body.action} is not allowed when the rule is {case['gate']['rule']}")
     if body.action in NOTE_REQUIRED and not body.note.strip():
         raise HTTPException(422, f"{body.action} needs a note")
+    if body.action == "send_request":
+        return _send_request(case, payment, body.by.strip(), body.note.strip())
 
     new_status = PAYMENT_STATUS.get(body.action, "held")
     if new_status != "held":
