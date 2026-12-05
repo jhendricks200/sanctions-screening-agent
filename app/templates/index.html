@@ -236,6 +236,25 @@
 </style>
 </head>
 <body>
+  <aside id="ofac-upload-date" data-upload-date="2026-12-05" role="status" style="padding:10px 20px;background:#fff3cd;color:#533f03;border-bottom:1px solid #d6b656">
+    OFAC database: Added on December 5, 2026 (user-confirmed). Official-source verification not recorded.
+  </aside>
+  <script>
+    (() => {
+      const banner = document.getElementById("ofac-upload-date");
+      const uploadedOn = banner.dataset.uploadDate;
+      const label = new Date(`${uploadedOn}T12:00:00`).toLocaleDateString("en-US", {
+        month: "long", day: "numeric", year: "numeric"
+      });
+      function updateUploadDate() {
+        const today = new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+        const when = uploadedOn === today ? `today — ${label}` : `on ${label}`;
+        banner.textContent = `OFAC database: Added ${when} (user-confirmed). Official-source verification not recorded.`;
+      }
+      updateUploadDate();
+      setInterval(updateUploadDate, 60000);
+    })();
+  </script>
   <header class="topbar">
     <h1>Sanctions investigator</h1>
     <div class="topbar-right">
