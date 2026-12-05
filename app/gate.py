@@ -4,11 +4,11 @@ The gate never reads the model's recommendation or the payment memo. Its inputs
 are computed in code by the pipeline:
 
     facts = {
-      "recipient": "<payee name>",
+      "recipient": "<payee name>", "recipient_kind": "person|company",
       "screens":   [{"role": "recipient|sender|owner", "name": "...", "candidates": [
                       {"ent_num", "type", "name_score", "dob_status", ...}]}],
-      "ownership": [{"owner", "owned", "pct", "stake": "exact|majority|partial",
-                     "verified": bool, "conflict": bool}],
+      "ownership": [{"owner", "owner_parts": [...], "owned", "pct",
+                     "stake": "exact|majority|partial", "verified": bool, "conflict": bool}],
       "citations": [{"verified": bool, ...}],
       "linked_prior_case": bool,
     }
@@ -54,17 +54,23 @@ def _listed_names(facts: dict, t: dict) -> set[str]:
     return {_key(name) for _, name, ctype, score, dob in _candidates(facts) if _owner_strong(ctype, score, dob, t)}
 
 
+def _owner_keys(o: dict) -> list[str]:
+    """The owner as written, plus each name inside a joint owner such as 'A and B'."""
+    return [_key(n) for n in (o.get("owner_parts") or [o["owner"]])]
+
+
 def _blocked(facts: dict, listed: set[str], company: str, depth: int, seen: frozenset) -> tuple[float, bool]:
     """(sanctioned percent, has a partial stake of unstated size) for one company."""
     total, partial = 0.0, False
     for o in facts["ownership"]:
         if _key(o["owned"]) != company or not o["verified"] or o.get("conflict"):
             continue
-        owner = _key(o["owner"])
-        blocked = owner in listed
-        if not blocked and depth < MAX_DEPTH and owner not in seen:
-            # An owner company blocked by this same rule counts as a blocked owner.
-            blocked = _blocked(facts, listed, owner, depth + 1, seen | {owner})[0] >= 50
+        owners = _owner_keys(o)
+        blocked = any(owner in listed for owner in owners)
+        for owner in owners:
+            if not blocked and depth < MAX_DEPTH and owner not in seen:
+                # An owner company blocked by this same rule counts as a blocked owner.
+                blocked = _blocked(facts, listed, owner, depth + 1, seen | {owner})[0] >= 50
         if not blocked:
             continue
         if o["stake"] == "partial":
@@ -122,7 +128,7 @@ def _decide(facts: dict, t: dict) -> dict:
 
     listed = _listed_names(facts, t)
     for o in facts["ownership"]:
-        if _key(o["owner"]) in listed and (not o["verified"] or o.get("conflict")):
+        if any(k in listed for k in _owner_keys(o)) and (not o["verified"] or o.get("conflict")):
             why = "sources disagree on the percentage" if o.get("conflict") else "the ownership claim is unverified"
             return _out("hold", "ownership_unverified", f"{o['owner']} matches a list entry but {why}.")
 
@@ -133,6 +139,12 @@ def _decide(facts: dict, t: dict) -> dict:
 
     if facts["linked_prior_case"]:
         return _out("hold", "linked_prior_case", "An entity in this case appears in an earlier held or gated case.")
+
+    recipient = _key(facts["recipient"])
+    if facts.get("recipient_kind") == "company" and not any(
+            o["verified"] and not o.get("conflict") and _key(o["owned"]) == recipient for o in facts["ownership"]):
+        return _out("hold", "default_hold",
+                    f"No verified owner of {facts['recipient']} is on record, so its ownership could not be checked.")
 
     if all(ctype == "individual" and dob == "mismatch" for _, _, ctype, score, dob in cands if score >= t["possible"]):
         return _out("clear", "clear",

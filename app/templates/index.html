@@ -1,0 +1,49 @@
+<!doctype html>
+<!-- Bare stub. Leyla owns this file and the dashboard: replace freely.
+     Data comes from GET /api/cases (refreshed every two seconds). Each case follows the
+     contract in SPEC.md plus allowed_actions (the buttons to show), sources and simulation.
+     Actions: POST /api/cases/{id}/human {action, by, note} and POST /api/cases/{id}/simulate.
+     Citations link to the URL for web sources, /source/sdn/{ent_num} and /source/party/{party_id}. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Sanctions investigator</title>
+</head>
+<body>
+  <h1>Sanctions investigator</h1>
+  <p id="count">Loading</p>
+  <table border="1" cellpadding="4">
+    <thead>
+      <tr><th>Case</th><th>Recipient</th><th>Amount</th><th>Model</th><th>Gate</th><th>Rule</th><th>Payment</th><th>Allowed actions</th></tr>
+    </thead>
+    <tbody id="queue"></tbody>
+  </table>
+  <script>
+    function cell(row, text) {
+      const td = document.createElement("td");
+      td.textContent = text == null ? "" : text;
+      row.appendChild(td);
+    }
+    async function refresh() {
+      const cases = await (await fetch("/api/cases")).json();
+      document.getElementById("count").textContent = cases.length + " cases";
+      const body = document.getElementById("queue");
+      body.replaceChildren();
+      for (const c of cases) {
+        const row = document.createElement("tr");
+        cell(row, c.case_id);
+        cell(row, c.payment.recipient);
+        cell(row, c.payment.amount + " " + c.payment.currency);
+        cell(row, c.model.recommendation);
+        cell(row, c.gate.tier);
+        cell(row, c.gate.rule);
+        cell(row, c.payment.status);
+        cell(row, c.allowed_actions.join(", "));
+        body.appendChild(row);
+      }
+    }
+    refresh();
+    setInterval(refresh, 2000);
+  </script>
+</body>
+</html>

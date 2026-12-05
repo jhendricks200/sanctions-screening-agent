@@ -1,4 +1,5 @@
 """agent -> citations -> facts -> gate -> apply. Everything fails closed."""
+import re
 from datetime import datetime, timezone
 
 from rapidfuzz import fuzz
@@ -6,6 +7,7 @@ from rapidfuzz import fuzz
 from app import agent, citations, db, gate, screening, sdn
 
 TIER_OF = {"clear": "clear", "hold": "hold", "escalate": "human_gate"}
+JOINT = re.compile(r"\s+and\s+|\s*&\s*|\s*[;/]\s*", re.I)
 EMPTY_PROPOSAL = {"recommendation": None, "summary": "", "findings": [], "ownership_chain": []}
 
 
@@ -80,9 +82,13 @@ def evaluate(payment: dict, proposal: dict, web_sources: dict) -> dict:
         owner, owned = canon(link.get("owner", "")), canon(link.get("owned", ""))
         if (owner, owned) in registry_pairs:
             continue  # the registry percentage stands
-        ownership.append({"owner": owner, "owned": owned, "pct": link.get("pct"), "stake": link.get("stake"),
-                          "verified": bool(link.get("verified")), "conflict": False, "source": "model"})
-        owner_info.setdefault(owner, {"dob": None, "nationality": None})
+        # A joint owner such as "A and B" is also screened name by name.
+        parts = [owner] + [canon(p) for p in JOINT.split(owner) if len(p.split()) > 1 and canon(p) != owner]
+        ownership.append({"owner": owner, "owner_parts": parts, "owned": owned, "pct": link.get("pct"),
+                          "stake": link.get("stake"), "verified": bool(link.get("verified")), "conflict": False,
+                          "source": "model"})
+        for part in parts:
+            owner_info.setdefault(part, {"dob": None, "nationality": None})
     # Verified sources that disagree on a stake are marked, and the gate leaves them out of the sum.
     for o in ownership:
         if o["source"] == "model" and o["verified"]:
@@ -100,7 +106,7 @@ def evaluate(payment: dict, proposal: dict, web_sources: dict) -> dict:
         screens.append({"role": "owner", "name": owner,
                         "candidates": screening.screen(owner, info.get("dob"), info.get("nationality"))})
 
-    gate_facts = {"recipient": recipient["name"], "screens": screens, "ownership": ownership,
+    gate_facts = {"recipient": recipient["name"], "recipient_kind": recipient.get("kind"), "screens": screens, "ownership": ownership,
                   "citations": [{"verified": f["verified"], "reason": f["reason"]} for f in findings],
                   "linked_prior_case": False}
     decision = gate.decide(gate_facts)

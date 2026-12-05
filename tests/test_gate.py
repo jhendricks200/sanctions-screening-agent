@@ -280,3 +280,47 @@ def test_fails_closed_without_a_recipient_screen():
 def test_unknown_dob_status_is_not_clear():
     f = facts([screen("recipient", "Someone", cand(90, "garbage"))])
     assert tier(f) != "clear"
+
+
+# --- found on real data: the gate must not depend on how the model writes owners ----
+
+def test_joint_owner_name_counts_when_any_part_is_listed():
+    # The model wrote two listed owners as one name with one joint stake.
+    joint = {**own("Mikhail Fridman and Petr Aven", PAYEE, 49.9998),
+             "owner_parts": ["Mikhail Fridman and Petr Aven", "Mikhail Fridman", "Petr Aven"]}
+    f = facts(clean_payee(screen("owner", "Mikhail Fridman and Petr Aven", cand(68.2)),
+                          screen("owner", "Mikhail Fridman", cand(100)),
+                          screen("owner", "Petr Aven", cand(100))), [joint])
+    assert sanctioned_pct(f) == 49.9998
+    assert (tier(f), rule(f)) == ("hold", "sanctioned_ownership_partial")
+
+
+def test_joint_owner_unverified_claim_is_ownership_unverified():
+    joint = {**own("A Person and Listed Person", PAYEE, 60, verified=False),
+             "owner_parts": ["A Person and Listed Person", "A Person", "Listed Person"]}
+    f = facts(clean_payee(screen("owner", "Listed Person", cand(100, "match"))), [joint])
+    assert rule(f) == "ownership_unverified"
+
+
+def test_company_with_no_owner_on_record_is_not_cleared():
+    f = facts(clean_payee())
+    f["recipient_kind"] = "company"
+    assert (tier(f), rule(f)) == ("hold", "default_hold")
+
+
+def test_company_with_only_an_unverified_owner_claim_is_not_cleared():
+    f = facts(clean_payee(screen("owner", "Jane Doe", cand(50))), [own("Jane Doe", PAYEE, 100, verified=False)])
+    f["recipient_kind"] = "company"
+    assert rule(f) == "default_hold"
+
+
+def test_company_with_clean_known_owners_clears():
+    f = facts(clean_payee(screen("owner", "Jane Doe", cand(50))), [own("Jane Doe", PAYEE, 100)])
+    f["recipient_kind"] = "company"
+    assert rule(f) == "clear"
+
+
+def test_person_recipient_needs_no_owner():
+    f = facts()
+    f["recipient_kind"] = "person"
+    assert rule(f) == "clear"
