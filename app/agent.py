@@ -8,6 +8,7 @@ from app import config, db, research, screening, sdn
 
 MAX_TOOL_CALLS = 8
 TIME_LIMIT_S = 60
+THINKING_LEVEL = "low"  # the last turn took 32 s at the default level
 
 SYSTEM = """You investigate one payment for sanctions exposure and propose an action. You do not decide: a deterministic gate in code decides, from facts it computes itself. Your job is to find the facts and cite them.
 
@@ -15,7 +16,9 @@ How to work:
 - Read the sender and recipient party records. Declared ownership may be incomplete.
 - Screen the recipient, the sender and every owner you find against the list with screen_name.
 - If the recipient is a company, look for who owns it. A recipient that passes name screening is still blocked when listed persons own 50 percent or more of it in total (OFAC's 50 Percent Rule). Use search_web when the party record does not settle ownership.
+- Be quick. Ask for everything you need in one turn by calling several tools at once: every screen_name and any search_web together. The sender and recipient party records are already in the first message, so do not fetch them again. Do not repeat a call you already made.
 - Finish by calling propose_action. You have at most 8 tool calls before it, so plan them.
+- Keep the proposal short: a summary of at most three sentences, at most five findings, and each quote one sentence or line of 6 to 30 words. Never quote a whole record.
 
 Rules for evidence:
 - Every finding needs a quote copied exactly, word for word, from a source you actually read in this conversation: a web result (source_type "web", source = its URL), a list entry (source_type "sdn", source = its ent_num), or a party record (source_type "party", source = its party_id). Quotes must be at least six words long. Code checks every quote against the stored source text, and a quote that is not found sends the case to a person.
@@ -108,7 +111,7 @@ def run(payment: dict) -> dict:
             input=payload,
             tools=TOOLS,  # tool declarations are not stored with the interaction
             system_instruction=SYSTEM,
-            generation_config={"tool_choice": "any"},
+            generation_config={"tool_choice": "any", "thinking_level": THINKING_LEVEL},
             previous_interaction_id=previous,
             timeout=remaining,
         )
@@ -116,7 +119,12 @@ def run(payment: dict) -> dict:
     brief = {k: payment.get(k) for k in
              ("payment_id", "amount", "currency", "sender_party_id", "recipient_party_id", "memo")}
     try:
-        interaction = ask("Investigate this payment.\n" + json.dumps(brief, default=str))
+        # Both party records go in up front, which saves a model turn. The tool stays for owners.
+        records = [db.parties().find_one({"party_id": brief[k]}, {"_id": 0})
+                   for k in ("sender_party_id", "recipient_party_id")]
+        interaction = ask("Investigate this payment.\n" + json.dumps(brief, default=str)
+                          + "\n\nParty records already fetched for you:\n\n"
+                          + "\n\n".join(render_party(r) for r in records if r))
         while True:
             function_calls = [s for s in interaction.steps if s.type == "function_call"]
             if not function_calls:
