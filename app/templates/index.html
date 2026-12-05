@@ -9,9 +9,9 @@
 <title>Sanctions investigator</title>
 <style>
   :root {
-    --bg: #f5f5f2; --panel: #fff; --ink: #1b1d21; --muted: #6b6f76; --line: #e3e3de;
+    --bg: #f4f5f6; --panel: #fff; --ink: #1b1d21; --muted: #6b6f76; --line: #e3e3de;
     --clear: #1f7a4d; --clear-bg: #e5f3eb; --hold: #9a6200; --hold-bg: #fdf1dc;
-    --gate: #b42318; --gate-bg: #fde8e6; --accent: #23395d;
+    --gate: #b42318; --gate-bg: #fde8e6; --accent: #23395d; --overruled: #654581;
     --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
   }
   * { box-sizing: border-box; }
@@ -26,10 +26,8 @@
   .small { font-size: 12px; }
   .mono { font-family: var(--mono); font-size: 12px; }
 
+  body { display: flex; flex-direction: column; }
   .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; gap: 12px; align-items: center; }
-  .brand-mark { width: 28px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), #4b6a9b); }
-  .tagline { margin: 0; color: var(--muted); font-size: 12px; }
   .topbar-right { display: flex; gap: 16px; align-items: center; }
   .reviewer { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
   .reviewer input { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; width: 140px; }
@@ -37,7 +35,7 @@
   .conn.live { background: var(--clear-bg); color: var(--clear); }
   .conn.error { background: var(--gate-bg); color: var(--gate); }
 
-  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; gap: 16px; padding: 16px 20px; height: calc(100% - 57px); }
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; gap: 16px; padding: 16px 20px; flex: 1; min-height: 0; }
   .layout.no-audit { grid-template-columns: 300px minmax(0, 1fr); }
   .panel[hidden] { display: none; }
   #audit-toggle.on { background: var(--bg); color: var(--ink); }
@@ -53,20 +51,23 @@
   .tier-human_gate { background: var(--gate-bg); color: var(--gate); }
   .tier-pending { background: var(--line); color: var(--muted); }
 
-  .queue-summary { display: flex; gap: 6px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .queue-search { padding: 0 14px 8px; }
+  .queue-search input { width: 100%; padding: 6px 8px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .queue button.q-group { width: 100%; text-align: left; border: 0; }
+  .queue li.q-item { border-left: 3px solid var(--line); }
+  .queue li.q-item.r-human_gate { border-left-color: var(--gate); }
+  .queue li.q-item.r-hold { border-left-color: var(--hold); }
+  .queue li.q-item.r-clear { border-left-color: var(--clear); }
+  .queue li.q-group-row { display: block; padding: 0; border: 0; }
   .queue { list-style: none; margin: 0; padding: 0 8px 8px; }
   .queue li { padding: 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
   .queue li:hover { background: var(--bg); }
   .queue li.selected { background: #eef2f8; border-color: #c9d4e6; }
-  .queue li.fresh { animation: flash 1.8s ease-out; }
-  @keyframes flash { from { background: #fff2b3; } to { background: transparent; } }
   .q-recipient { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .q-amount { text-align: right; font-variant-numeric: tabular-nums; }
-  .q-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .case-empty { padding: 40px; color: var(--muted); text-align: center; }
   .case { padding: 0; }
-  .chip.bad { color: var(--gate); border-color: #f1b8b2; }
   .case-body .sim-banner { margin-top: 16px; }
   .case section { margin-top: 22px; }
   .case-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
@@ -90,7 +91,7 @@
   .card.gate-hold { border-color: #f3d6a0; background: #fffcf5; }
   .card.gate-clear { border-color: #b6dcc6; background: #f8fcfa; }
   .rule { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 1px 6px; border-radius: 4px; }
-  .overruled { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--gate); }
+  .overruled { font-size: 12px; font-weight: 600; color: var(--overruled); }
 
   .own-wrap { border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
   .own-tree { display: flex; flex-direction: column; align-items: center; width: max-content; min-width: 100%; margin: 0 auto; }
@@ -175,6 +176,7 @@
 
   .audit { list-style: none; margin: 0; padding: 0 14px 14px; }
   .audit li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .audit-case { border: 0; padding: 0; color: var(--accent); text-decoration: underline; }
   .audit .a-top { display: flex; justify-content: space-between; gap: 8px; }
   .audit .a-actor { font-weight: 600; }
   .audit .a-actor.human { color: var(--accent); }
@@ -182,27 +184,23 @@
   .audit .a-detail { color: var(--muted); font-family: var(--mono); font-size: 11px; word-break: break-word; }
 
   /* verdict + decision bar (stays at the top of the case while scrolling) */
-  .decide-bar { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 14px 22px 12px; border-bottom: 1px solid var(--line); }
-  .verdict { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .decide-bar { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 10px 18px; border-bottom: 1px solid var(--line); }
+  .verdict { display: flex; gap: 12px; align-items: flex-start; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); }
   .verdict.v-human_gate { background: var(--gate-bg); border-color: #f1b8b2; }
   .verdict.v-hold { background: var(--hold-bg); border-color: #f3d6a0; }
   .verdict.v-clear { background: var(--clear-bg); border-color: #b6dcc6; }
-  .verdict .v-icon { font-size: 22px; line-height: 1; margin-top: 2px; }
-  .verdict .v-title { font-size: 18px; font-weight: 700; }
+  .verdict .v-title { font-size: 26px; line-height: 1.15; font-weight: 700; }
   .verdict.v-human_gate .v-title { color: var(--gate); }
   .verdict.v-hold .v-title { color: var(--hold); }
   .verdict.v-clear .v-title { color: var(--clear); }
-  .verdict .v-why { font-size: 14px; margin-top: 2px; }
-  .verdict .v-next { font-size: 13px; color: var(--muted); margin-top: 4px; }
-  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
-  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
-  .chip b { font-variant-numeric: tabular-nums; }
+  .verdict .v-why { font-size: 14px; margin-top: 2px; overflow-wrap: anywhere; }
   .decide-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  #decision-actions:not([hidden]) { display: contents; }
+  .decide-row button { padding: 5px 10px; }
   .decide-row input.note { flex: 1 1 220px; min-width: 180px; padding: 7px 10px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
   .decided { margin-top: 10px; font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--bg); }
   .case-body { padding: 4px 22px 28px; }
-  .case-body section { margin-top: 20px; }
-  .summary-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+  .case-body section { margin-top: 12px; }
 
   /* folded detail sections */
   details.fold { border: 1px solid var(--line); border-radius: 8px; margin-top: 12px; }
@@ -219,20 +217,289 @@
   .queue li.q-item { grid-template-columns: 1fr auto; }
   .queue li.q-item .q-recipient { white-space: normal; overflow: visible; }
   .q-reason { font-size: 12px; grid-column: 1 / -1; }
-  .q-reason.r-human_gate { color: var(--gate); }
-  .q-reason.r-hold { color: var(--hold); }
-  .q-reason.r-clear { color: var(--clear); }
   .q-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; }
-  .queue li.done { opacity: .72; }
 
   @media (max-width: 1100px) {
     .layout { grid-template-columns: 260px minmax(0, 1fr); height: auto; }
     .audit-panel { grid-column: 1 / -1; max-height: 340px; }
   }
   @media (max-width: 900px) {
-    .layout { grid-template-columns: minmax(0, 1fr); }
+    .layout, .layout.no-audit { grid-template-columns: minmax(0, 1fr); flex: none; }
+    .topbar, .topbar-right { flex-wrap: wrap; }
     .layout > .panel:first-child { max-height: 280px; }
   }
+
+  /* Dashboard surfaces and typography */
+  :root {
+    --bg: #edf0f4; --ink: #182334; --muted: #566477; --line: #dce2ea;
+    --accent: #294668; --nav: #17293f; --nav-line: #41546a;
+  }
+  body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .topbar {
+    min-height: 62px; background: var(--nav); color: #f5f8fd;
+    border-bottom: 1px solid #0d1c2c; padding-inline: 24px;
+  }
+  .topbar h1 { font-size: 19px; font-weight: 650; letter-spacing: -.025em; }
+  .topbar .reviewer { color: #d4deec; }
+  .topbar .reviewer input { background: #233a53; border-color: var(--nav-line); color: #fff; }
+  .topbar .reviewer input::placeholder { color: #bbc8d9; }
+  #audit-toggle { border-color: var(--nav-line); color: #e8eff8; }
+  #audit-toggle:hover, #audit-toggle.on { background: #304962; color: #fff; }
+  .layout { gap: 18px; padding: 18px 24px; }
+  .panel { border-radius: 14px; box-shadow: 0 2px 5px #192c4610, 0 8px 24px #192c4608; }
+  .panel-head { padding: 15px 14px 10px; }
+  .panel-head h2, .case-body h3 { color: var(--ink); font-size: 14px; text-transform: none; letter-spacing: -.01em; }
+  .queue-search input { background: #f4f6f9; border-color: #d5dfeb; padding: 8px 9px; }
+  .queue li.q-item { margin-block: 3px; padding: 10px 8px 10px 10px; }
+  .queue li.selected { background: #e7eef8; border-top-color: #c8d7ea; border-right-color: #c8d7ea; border-bottom-color: #c8d7ea; }
+  .q-amount { color: #3c5068; font-size: 13px; font-weight: 550; }
+  .q-group { letter-spacing: .06em; padding-bottom: 6px; }
+  .decide-bar { padding-inline: 20px; box-shadow: 0 4px 12px #192c460a; }
+  .case-head h2.recipient, .amount { letter-spacing: -.035em; }
+  .case-head .amount { font-weight: 700; }
+  .verdict { border-left-width: 4px; border-radius: 9px; padding: 8px 12px; }
+  .verdict.v-human_gate { border-left-color: var(--gate); }
+  .verdict.v-hold { border-left-color: var(--hold); }
+  .verdict.v-clear { border-left-color: var(--clear); }
+  .verdict .v-title { letter-spacing: -.035em; }
+  .overruled { display: table; background: #f1eaf7; padding: 2px 8px; margin-top: 6px; border-radius: 4px; }
+  .own-wrap { background: #f5f7fa; border-radius: 12px; }
+  .own-wrap .box { box-shadow: 0 2px 4px #192c4612; }
+  .own-wrap .box.recipient:not(.blocked) { background: #e7eef8; }
+  details.fold { border-radius: 9px; }
+  details.fold > summary:hover { background: #f3f6f9; border-radius: 8px; }
+  :is(button, input, a, summary, .q-item):focus-visible { outline: 2px solid #668ec0; outline-offset: 2px; }
+  @media (max-width: 900px) {
+    .topbar, .layout { padding-inline: 12px; }
+  }
+
+  [hidden] { display: none !important; }
+  .landing {
+    flex: 1; position: relative; isolation: isolate; color: #f4f7ff;
+    background: radial-gradient(ellipse at 74% 48%, #263564 0%, #182442 32%, #10182e 62%, #090e1d 100%); overflow: hidden;
+  }
+  .landing-top {
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    max-width: 1480px; margin: auto; padding: 22px clamp(18px, 5vw, 76px);
+  }
+  .landing-brand, .home-link { display: inline-flex; align-items: center; gap: 10px; font-weight: 650; }
+  .landing-brand::before, .home-link::before {
+    content: ""; width: 13px; height: 13px; border: 2px solid #adbcff; border-radius: 3px;
+    transform: rotate(45deg);
+  }
+  .home-link { color: inherit; text-decoration: none; }
+  .landing .launch {
+    display: inline-flex; align-items: center; gap: 19px; width: fit-content; padding: 12px 16px;
+    border: 1px solid #bbcaff66; border-radius: 99px; color: inherit; font-weight: 650; text-decoration: none;
+  }
+  .landing .launch:hover { background: #25345e; }
+  .landing-hero {
+    position: relative; min-height: calc(100svh - 80px); max-width: 1480px; margin: auto;
+    display: grid; align-items: center; padding: 54px clamp(18px, 5vw, 76px);
+  }
+  .landing-copy { max-width: 530px; z-index: 1; pointer-events: none; }
+  .landing-copy h1 { font-size: clamp(54px, 7.1vw, 108px); line-height: .92; letter-spacing: -.075em; }
+  .landing-copy h1 span { display: block; color: #a9baff; }
+  .landing-copy p { color: #bec9e5; max-width: 27ch; margin: 25px 0; font-size: 17px; }
+  .landing-copy .launch { pointer-events: auto; background: #b1c0ff; color: #121c39; border-color: transparent; }
+  .landing-copy .launch:hover { background: #d3dcff; }
+  .screening-scene {
+    position: absolute; inset: 0 0 0 30%; display: grid; grid-template-rows: 1fr auto;
+  }
+  .screening-canvas { width: 100%; height: 100%; min-width: 0; min-height: 0; display: block; touch-action: pan-y; cursor: crosshair; }
+  .scene-legend {
+    position: absolute; inset: 36px clamp(18px, 5vw, 76px) auto auto; pointer-events: none;
+    color: #d2daf6; font: 12px var(--mono);
+  }
+  .scene-controls { padding: 12px clamp(18px, 5vw, 76px) 30px 20%; }
+  .preview-result { min-height: 54px; margin: 0 0 10px; color: #ccd7f4; }
+  .preview-result strong { display: block; font-size: 22px; color: #ffc283; }
+  .preview-result[data-demo-status="stopped"] strong { color: #ffa1ab; }
+  .preview-result[data-demo-status="cleared"] strong { color: #8ce6cb; }
+  .preview-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .preview-options button { border-radius: 99px; border-color: #68799b; background: #101934; color: #dce5ff; }
+  .preview-options button:hover, .preview-options button[aria-pressed="true"] { background: #34477a; border-color: #c0cdff; }
+  @media (max-width: 800px) {
+    .landing-hero { display: block; padding: 36px 0 0; }
+    .landing-copy { padding: 0 18px; }
+    .landing-copy h1 { font-size: clamp(48px, 11vw, 76px); }
+    .screening-scene { position: relative; inset: auto; grid-template-rows: 320px auto; }
+    .scene-legend { inset: 18px 18px auto auto; }
+    .scene-controls { padding: 0 18px 24px; }
+  }
+
+  .layout { --workspace-ink: #17233c; --workspace-accent: #4659a0; }
+  .layout.no-audit { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
+  .layout .panel { border-radius: 15px; }
+  .layout .panel-head { padding: 17px 16px 12px; }
+  .layout .panel-head h2 { font-size: 17px; letter-spacing: -.025em; color: var(--workspace-ink); }
+  .layout .queue-search input { background: #f2f4fa; border-color: #d8dfef; }
+  .layout .queue li.selected { background: #eef0ff; border-top-color: #d8dffb; border-right-color: #d8dffb; border-bottom-color: #d8dffb; }
+  .q-group[aria-expanded="true"] { color: var(--workspace-accent); }
+  .queue li.q-item { align-items: center; }
+  .queue li.q-item.selected { row-gap: 5px; }
+  .case-head h2.recipient { font-size: clamp(21px, 2.35vw, 34px); line-height: 1.1; color: var(--workspace-ink); }
+  .case-head .amount { font-size: clamp(20px, 2.2vw, 30px); line-height: 1.1; }
+  .case-sub { overflow-wrap: anywhere; }
+  .case-head .pay-status { font-size: 11px; margin-top: 4px; }
+  .decide-bar { padding: 16px clamp(14px, 2.3vw, 30px) 12px; }
+  .verdict .v-title { font-size: 27px; }
+  .case .verdict { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .case .verdict .overruled { margin: 0; white-space: nowrap; }
+  .case-facts { display: flex; flex-wrap: wrap; gap: 8px 22px; margin: 10px 0 0; }
+  .case-facts div { display: flex; gap: 6px; align-items: baseline; }
+  .case-facts dt { font-size: 12px; color: var(--muted); }
+  .case-facts dd { margin: 0; font-size: 12px; font-weight: 700; color: var(--workspace-ink); }
+  .decide-row { padding-top: 9px; border-top: 1px solid var(--line); }
+  .case-body { padding-inline: clamp(14px, 2.3vw, 30px); }
+  .case-nav { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 0 2px; }
+  .case-nav button { padding: 4px 9px; border-color: #dee3f3; border-radius: 999px; color: #364682; background: #f4f6fc; font-size: 12px; }
+  .case-nav button:hover { background: #e7ecfc; border-color: #afbbe6; }
+  .case-body h3 { font-size: 17px; font-weight: 650; letter-spacing: -.025em; }
+    background-color: #f6f8fd;
+    background-image: radial-gradient(#b8c5e4 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+  .case-body details.fold > summary { padding-block: 9px; color: var(--workspace-ink); }
+  .case-body details.fold > summary::after { content: "+"; font-size: 17px; line-height: 1; transform: none; }
+  .case-body details.fold[open] > summary::after { content: "\2212"; }
+  .case-body details.fold > summary .s-hint { color: var(--muted); }
+  @media (max-width: 900px) {
+    .layout.no-audit { grid-template-columns: minmax(0, 1fr); }
+    .case .verdict { grid-template-columns: minmax(0, 1fr); }
+  }
+  @media (max-height: 720px), (max-width: 900px) {
+    .case .decide-bar { position: relative; }
+  }
+
+  /* Case file and review workspace */
+  .topbar { min-height: 54px; padding: 10px 24px; background: #102541; color: #f1f6ff; border-color: #2b4667; }
+  .topbar h1 { font-size: 16px; letter-spacing: -.01em; }
+  .topbar .home-link::before { border-color: #a9c4ed; }
+  .topbar .reviewer { color: #c9d8ed; }
+  .topbar .reviewer input { background: #1a3658; color: #f1f6ff; border-color: #557093; }
+  .topbar .reviewer input::placeholder { color: #b6cae4; }
+  #audit-toggle { border-color: #557093; color: #e1ecfc; }
+  #audit-toggle:hover, #audit-toggle.on { background: #2a486e; color: #fff; }
+  .layout, .layout.no-audit {
+    --line: #d4deed; --workspace-ink: #1b2c48; --workspace-accent: #294f83;
+    --muted: #53647d; --bg: #eaf1fb; --accent: #294f83;
+    grid-template-columns: minmax(245px, 300px) minmax(0, 1fr); gap: 0; padding: 0;
+    background: #dfebfa;
+  }
+  .layout:not(.no-audit) { grid-template-columns: minmax(245px, 300px) minmax(0, 1fr) minmax(235px, 285px); }
+  .layout .panel { border: 0; border-radius: 0; box-shadow: none; }
+  .layout .panel:first-child {
+    --line: #365379; --workspace-ink: #f1f6ff; --workspace-accent: #d9e7fa;
+    --muted: #b8cbe5; --bg: #27456a; --gate: #ff9c91; --hold: #ffd08a; --clear: #96e0c7;
+    color: #f1f6ff; border-right: 1px solid #365379;
+  }
+  .layout .panel:first-child, .layout .panel:first-child .panel-head { background: #183354; }
+  .layout .panel:first-child .q-amount { color: #dce8fa; }
+  .layout .panel:first-child .q-reason { color: #f1f6ff; }
+  .layout .audit-panel { border-left: 1px solid var(--line); }
+  .layout .panel[aria-label="Case"] { container-type: inline-size; background: #f6f9ff; }
+  .layout .audit-panel, .layout .audit-panel .panel-head { background: #eaf2fd; }
+  #audit-filter { accent-color: #315e94; }
+  .layout .panel-head { padding: 18px 16px 10px; }
+  .layout .panel-head h2 { font-size: 15px; }
+  .layout .queue-search input { background: #102541; color: #f1f6ff; border-color: #557093; }
+  .layout .queue-search input::placeholder { color: #b6cae4; }
+  .layout .queue li.q-item { margin: 2px 0; border-radius: 4px; align-items: baseline; }
+  .layout .queue li.selected { background: #29496f; border-block-color: var(--line); border-right-color: var(--line); }
+  .q-group[aria-expanded="true"] { color: var(--workspace-accent); }
+  .q-status { grid-column: 1 / -1; display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--muted); }
+  .q-item:not(.selected).r-clear .q-status { display: none; }
+  .status-shape { display: inline-block; width: .72em; height: .72em; flex: none; }
+  .status-shape.r-human_gate { background: var(--gate); border-radius: 2px; }
+  .status-shape.r-hold { background: var(--hold); transform: rotate(45deg) scale(.82); }
+  .status-shape.r-clear { border: 2px solid var(--clear); border-radius: 100%; }
+
+  .case .decide-bar, .case .case-body { padding-inline: clamp(18px, 3.2vw, 44px); }
+  .case .decide-bar { box-shadow: none; padding-block: 16px 12px; background: #f6f9ff; }
+  .case-head h2.recipient { font-family: Georgia, serif; font-weight: 500; font-size: clamp(26px, 3vw, 40px); letter-spacing: -.04em; }
+  .case-head .amount { letter-spacing: -.03em; }
+  .case .verdict {
+    display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; border: 0; border-radius: 0;
+    padding: 0; margin-top: 12px; background: transparent;
+  }
+  .verdict .v-title { font-size: 18px; display: inline-flex; align-items: center; gap: 8px; margin-right: 10px; }
+  .verdict .v-why { display: inline; margin: 0; font-size: 14px; }
+  .case .verdict .overruled { margin: 0; }
+  .payment-route {
+    list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 11px 0 0; padding: 0; color: var(--muted); font-size: 11px;
+  }
+  .payment-route li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 7px; }
+  .payment-route li:not(:last-child)::after { content: ""; height: 1px; background: #8da2bf; grid-column: 2; grid-row: 1; }
+  .payment-route li > span:first-child { width: 8px; height: 8px; background: #526e97; border-radius: 50%; grid-column: 1; grid-row: 1; }
+  .payment-route li:nth-child(2) > .status-shape { border-radius: 1px; background: var(--hold); }
+  .payment-route.r-human_gate li:nth-child(2) > .status-shape { background: var(--gate); }
+  .payment-route.r-clear li:nth-child(2) > .status-shape,
+  .payment-route li.route-unconfirmed > span:first-child { background: transparent; border-radius: 50%; }
+  .payment-route li.route-unconfirmed > span:first-child { border: 1px solid #637c9e; }
+  .payment-route:not(.r-clear) li:nth-child(2)::after { background: #ccdaeb; }
+  .payment-route li > strong { grid-column: 1 / -1; grid-row: 2; font-weight: 600; }
+  .case .decide-row button[data-action] { background: #fff; color: #233b5d; border-color: #b9cbe2; }
+  .case .decide-row button[data-action]:hover { background: #edf4fd; }
+
+  .case-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 32px; }
+  .case-content { min-width: 0; }
+  .case-nav { border-bottom: 1px solid var(--line); padding: 10px 0; }
+  .case-nav button { background: #edf3fd; border-color: #d5e2f5; color: #294f83; }
+  .case-nav button:hover { background: #e0ecfb; border-color: #b9cfea; }
+  .case-nav-heading { display: none; }
+  .layout .case-body h3 { font-family: Georgia, serif; font-size: 22px; font-weight: 500; }
+  .case-body details.fold { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; margin-top: 0; }
+  .case-body details.fold:first-of-type { border-top: 1px solid var(--line); margin-top: 18px; }
+  .case-body details.fold > summary { padding: 11px 0; }
+  .case-body details.fold > summary::after { content: "Show"; color: var(--accent); font-size: 12px; }
+  .case-body details.fold[open] > summary::after { content: "Hide"; }
+  .case-body details.fold > .fold-body { padding-inline: 0; }
+  @container (min-width: 850px) {
+    .case-body { grid-template-columns: minmax(0, 1fr) 175px; }
+    .case-content { grid-column: 1; grid-row: 1; }
+    .case-nav {
+      grid-column: 2; grid-row: 1; align-self: start; display: grid; gap: 2px;
+      margin-top: 14px; padding: 0 0 0 14px; border: 0; border-left: 1px solid var(--line);
+    }
+    .case-nav-heading { display: block; padding: 0 8px 5px; font-weight: 700; color: var(--workspace-ink); }
+    .case-nav button { border-color: transparent; border-radius: 4px; background: transparent; text-align: left; }
+  }
+  @media (max-width: 1100px) {
+    .layout:not(.no-audit) { grid-template-columns: 245px minmax(0, 1fr); }
+  }
+  @media (max-width: 900px) {
+    .layout, .layout.no-audit, .layout:not(.no-audit) { grid-template-columns: minmax(0, 1fr); }
+    .layout .panel:first-child { border-right: 0; border-bottom: 1px solid var(--line); }
+  }
+
+  #risk-open { color: #e1ecfc; border-color: #557093; }
+  #risk-open:hover { background: #2a486e; }
+  .risk-dialog {
+    width: min(940px, calc(100% - 28px)); max-height: 88vh; padding: 0;
+    color: var(--ink); background: #f6f9ff; border: 1px solid #b9cbe2; border-radius: 12px;
+  }
+  .risk-dialog::backdrop { background: #0b1c36a8; }
+  .risk-head, .risk-content { padding: 16px 20px; }
+  .risk-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; background: #102541; color: #fff; }
+  .risk-head h2 { color: inherit; text-transform: none; font-size: 19px; letter-spacing: 0; }
+  .risk-field { display: grid; gap: 4px; width: fit-content; max-width: 100%; font-weight: 600; }
+  .risk-field select { font: inherit; padding: 6px; border: 1px solid #b9cbe2; border-radius: 6px; background: white; }
+  .risk-profiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 8px; margin: 14px 0; padding: 0; border: 0; }
+  .risk-profiles legend { margin-bottom: 6px; font-weight: 600; }
+  .risk-profile { display: grid; grid-template-columns: auto 1fr; align-items: start; gap: 4px 8px; padding: 10px; border: 1px solid #c9d8eb; border-radius: 6px; background: white; cursor: pointer; }
+  .risk-profile:has(:checked) { border-color: #315e94; background: #e9f1fc; }
+  .risk-profile small { grid-column: 2; color: var(--muted); }
+  .risk-actions { display: flex; gap: 8px; flex-wrap: wrap; margin: 12px 0; }
+  .risk-confirm { padding: 9px 12px; background: var(--hold-bg); border: 1px solid #eddebc; border-radius: 6px; }
+  .risk-results { border-top: 1px solid #c9d8eb; padding-top: 14px; }
+  .risk-metrics { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+  .risk-metrics div { display: flex; gap: 6px; }
+  .risk-metrics dd { margin: 0; font-weight: 700; }
+  .risk-table { overflow-x: auto; margin: 8px 0 14px; }
+  .risk-table table { white-space: normal; }
+  .risk-results summary { cursor: pointer; font-weight: 600; }
 </style>
 </head>
 <body>
@@ -255,20 +522,48 @@
       setInterval(updateUploadDate, 60000);
     })();
   </script>
-  <header class="topbar">
-    <h1>Sanctions investigator</h1>
+  <section class="landing" aria-labelledby="landing-title">
+    <header class="landing-top">
+      <span class="landing-brand">Sanctions investigator</span>
+    </header>
+    <div class="landing-hero">
+      <div class="landing-copy">
+        <h1 id="landing-title">Sanctions <span>screening</span></h1>
+        <p>Trace who owns a payee and see what changes a payment decision.</p>
+        <a class="launch" href="#dashboard">Open dashboard <span aria-hidden="true">&rarr;</span></a>
+      </div>
+      <section class="screening-scene" aria-label="Interactive sample payments">
+        <canvas class="screening-canvas" aria-hidden="true"></canvas>
+        <span class="scene-legend">Sample payment flow</span>
+        <div class="scene-controls">
+          <div id="preview-result" class="preview-result" data-demo-status="hold" aria-live="polite">
+            <strong id="preview-verdict">On hold</strong>
+            <div id="preview-reason">The ownership stake could not be verified.</div>
+          </div>
+          <div class="preview-options">
+            <button type="button" data-preview="hold" aria-pressed="true">Unverified stake</button>
+            <button type="button" data-preview="stopped" aria-pressed="false">Sanctioned owner</button>
+            <button type="button" data-preview="cleared" aria-pressed="false">Clear payment</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+  <header class="topbar" hidden>
+    <h1><a class="home-link" href="#">Sanctions investigator</a></h1>
     <div class="topbar-right">
-      <span class="conn" title="Gate setting for close name matches with no date-of-birth match">Strictness: {{ strictness }}</span>
       <span id="conn" class="conn">connecting…</span>
-      <button id="audit-toggle" class="ghost">Audit log</button>
+      <span class="conn" title="Gate setting for close name matches with no date-of-birth match">Strictness: {{ strictness }}</span>
+      <button type="button" id="risk-open" class="ghost">Risk appetite</button>
+      <button type="button" id="audit-toggle" class="ghost">Audit log</button>
       <label class="reviewer">Reviewer <input id="reviewer" type="text" placeholder="your name" autocomplete="off"></label>
     </div>
   </header>
 
-  <main class="layout no-audit">
+  <main class="layout no-audit" hidden>
     <section class="panel" aria-label="Payment queue">
       <div class="panel-head"><h2>Payment queue</h2><span id="queue-count" class="muted small"></span></div>
-      <div id="queue-summary" class="queue-summary"></div>
+      <div class="queue-search"><input id="queue-search" type="search" aria-label="Search payments" placeholder="Search payee, payer, or case ID"></div>
       <ul id="queue" class="queue"></ul>
     </section>
 
@@ -279,12 +574,33 @@
     <section class="panel audit-panel" aria-label="Audit log" hidden>
       <div class="panel-head">
         <h2>Audit log</h2>
-        <span><label class="muted small"><input id="audit-filter" type="checkbox"> this case only</label>
+        <span><label class="muted small"><input id="audit-filter" type="checkbox" checked> This case only</label>
         <button id="audit-close" class="ghost" style="padding:0 4px" title="Close">✕</button></span>
       </div>
       <ol id="audit" class="audit"></ol>
     </section>
   </main>
+
+  <dialog id="risk-dialog" class="risk-dialog" aria-labelledby="risk-title">
+    <div class="risk-head"><h2 id="risk-title">Risk appetite</h2><button type="button" id="risk-close">Close</button></div>
+    <div class="risk-content">
+      <p id="risk-applied" class="muted" hidden></p>
+      <label class="risk-field">Payment dataset <select id="risk-dataset" disabled></select></label>
+      <fieldset id="risk-profiles" class="risk-profiles" disabled><legend>Risk profile</legend><div id="risk-options" style="display:contents"></div></fieldset>
+      <div class="risk-actions">
+        <button type="button" id="risk-save" disabled>Save selection</button>
+        <button type="button" id="risk-rerun" class="primary" disabled>Rerun sample payments</button>
+        <button type="button" id="risk-retry" hidden>Retry loading</button>
+      </div>
+      <div id="risk-confirm" class="risk-confirm" hidden>
+        <p id="risk-confirm-text"></p>
+        <button type="button" id="risk-apply" class="primary">Confirm rerun</button>
+        <button type="button" id="risk-cancel">Cancel</button>
+      </div>
+      <p id="risk-message" role="status"></p>
+      <section id="risk-results" class="risk-results" aria-label="Latest risk run"></section>
+    </div>
+  </dialog>
 
 <script>
 (() => {
@@ -299,7 +615,6 @@
   const ACTION_PAST = { release: "Released", block: "Blocked", file_report: "Report filed", escalate: "Escalated", dispute_match: "Disputed" };
   const didBy = (h) => `${ACTION_PAST[h.action] || h.action} by ${h.by}`;
   const TIER_LABEL = { clear: "Cleared", hold: "On hold", human_gate: "Stopped" };
-  const REC_TIER = { clear: "clear", hold: "hold", escalate: "human_gate" };
   const VERDICT = {
     human_gate: { title: "Stopped" },
     hold: { title: "On hold" },
@@ -327,11 +642,18 @@
   }
   const needsDecision = (c) => (c.allowed_actions || []).length > 0;
 
+  const DASHBOARD_HASH = "#dashboard";
+  function hashCase() {
+    if (location.hash === DASHBOARD_HASH) return null;
+    try { return decodeURIComponent(location.hash.slice(1)) || null; }
+    catch { return null; }
+  }
+
   const state = {
-    cases: [], audit: [], selected: decodeURIComponent(location.hash.slice(1)) || null,
-    seen: new Set(), firstLoad: true, everLive: false,
+    cases: [], audit: [], selected: hashCase(),
+    queueOrder: [], everLive: false, confirmAction: null, submitting: false,
     caseKey: "", queueKey: "", auditKey: "",
-    open: new Set(), closed: new Set(),   // folded sections the reviewer opened or closed
+    open: new Set(),
     groups: { needs: true, done: false }, // queue groups
     auditOpen: new Set(),                 // audit rows expanded
   };
@@ -383,11 +705,8 @@
       const audit = await getJSON("/api/audit");
       state.audit = Array.isArray(audit) ? audit : audit.audit || [];
     } catch { /* keep the last audit */ }
-    if (!state.selected && state.cases.length) {
-      const sorted = sortCases(state.cases);
-      select((sorted.find((c) => c.gate?.tier === "human_gate") || sorted[0]).case_id, false);
-    }
-    renderAll();
+    updateQueueOrder();
+    renderDashboard();
   }
   async function post(url, body) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
@@ -401,42 +720,100 @@
   }
 
   // ---------- queue ----------
-  const sortCases = (cases) => [...cases].sort((a, b) => received(b).localeCompare(received(a)) || String(b.case_id).localeCompare(String(a.case_id)));
+  const compareCases = (a, b) => Number(needsDecision(b)) - Number(needsDecision(a))
+    || (Number(b.payment?.amount) || 0) - (Number(a.payment?.amount) || 0)
+    || received(b).localeCompare(received(a))
+    || String(a.case_id).localeCompare(String(b.case_id));
+
+  function updateQueueOrder() {
+    const byId = new Map(state.cases.map((c) => [c.case_id, c]));
+    state.queueOrder = state.queueOrder.filter((id) => byId.has(id));
+    const known = new Set(state.queueOrder);
+    const arrivals = state.cases.filter((c) => !known.has(c.case_id)).sort(compareCases);
+    for (const c of arrivals) {
+      const selectedIndex = state.queueOrder.indexOf(state.selected);
+      const selected = byId.get(state.selected);
+      // Insert within the group without moving the selected row or reordering existing rows.
+      const start = selected && needsDecision(c) === needsDecision(selected) ? selectedIndex + 1 : 0;
+      const index = state.queueOrder.findIndex((id, i) => i >= start
+        && needsDecision(byId.get(id)) === needsDecision(c) && compareCases(c, byId.get(id)) < 0);
+      state.queueOrder.splice(index < 0 ? state.queueOrder.length : index, 0, c.case_id);
+    }
+  }
+
+  function verdictTier(c) {
+    const status = c.payment?.status;
+    if (status === "blocked") return "human_gate";
+    if (status === "cleared" || status === "released") return "clear";
+    return c.gate?.tier || "hold";
+  }
+
+  function statusShape(tier) {
+    return `<span class="status-shape r-${esc(tier)}" aria-hidden="true"></span>`;
+  }
+
+  function paymentRoute(c, tier) {
+    const payment = c.payment || {};
+    const status = payment.status;
+    const outcome = status === "released" || status === "cleared" ? "Cleared to pay"
+      : status === "blocked" ? "Payment blocked" : "Awaiting clearance";
+    return `<ol class="payment-route r-${esc(tier)}" aria-label="Payment progress">
+      <li><span aria-hidden="true"></span><strong>Received</strong></li>
+      <li>${statusShape(tier)}<strong>${c.gate?.tier ? "Screening decision" : "Screening"}</strong></li>
+      <li class="${tier === "clear" ? "" : "route-unconfirmed"}"><span aria-hidden="true"></span><strong>${esc(outcome)}</strong></li>
+    </ol>`;
+  }
+
+  function verdictReason(c) {
+    if (c.payment?.status === "released" || c.payment?.status === "blocked") {
+      return c.human?.note || (c.human ? didBy(c.human) : plainReason(c));
+    }
+    return plainReason(c);
+  }
 
   function renderQueue() {
-    const cases = sortCases(state.cases);
-    const key = state.selected + JSON.stringify(state.groups) + JSON.stringify(cases.map((c) => [c.case_id, c.gate, c.payment?.status, c.human, c.status]));
-    if (key === state.queueKey) return;   // rebuild only on change, so clicks are never lost
-    state.queueKey = key;
-
-    const n = { clear: 0, hold: 0, human_gate: 0 };
-    for (const c of cases) if (c.gate?.tier in n) n[c.gate.tier]++;
-    const open = cases.filter(needsDecision);
-    const done = cases.filter((c) => !needsDecision(c));
-    $("queue-count").textContent = `${cases.length} payment${cases.length === 1 ? "" : "s"}`;
-    $("queue-summary").innerHTML = ["human_gate", "hold", "clear"].map((t) => `<span class="tier tier-${t}">${TIER_LABEL[t]} ${n[t]}</span>`).join("");
-
+    const byId = new Map(state.cases.map((c) => [c.case_id, c]));
+    const query = $("queue-search").value.trim().toLowerCase();
+    const cases = state.queueOrder.map((id) => byId.get(id)).filter((c) =>
+      [c.payment?.recipient, c.payment?.sender, c.case_id].some((value) =>
+        String(value ?? "").toLowerCase().includes(query)));
     const item = (c) => {
       const p = c.payment || {};
-      const fresh = !state.firstLoad && !state.seen.has(c.case_id);
-      const t = c.gate?.tier;
+      const t = verdictTier(c);
       const sel = c.case_id === state.selected;
-      return `<li data-case="${esc(c.case_id)}" class="q-item ${sel ? "selected" : ""} ${fresh ? "fresh" : ""}">
+      return `<li data-case="${esc(c.case_id)}" tabindex="0" aria-current="${sel}" title="${esc(VERDICT[t]?.title || "On hold")}" class="q-item r-${esc(t)} ${sel ? "selected" : ""}">
           <span class="q-recipient">${esc(p.recipient)}</span>
-          <span>${tierPill(t)}</span>
-          ${sel ? `<span class="q-reason r-${esc(t)}">${esc(plainReason(c))}</span>
-            <span class="q-foot"><span>${esc(money(p.amount, p.currency))}${c.human ? ` · ${esc(didBy(c.human))}` : ""}</span></span>` : ""}
+          <span class="q-amount">${esc(money(p.amount, p.currency))}</span>
+          <span class="q-status">${statusShape(t)}${esc(VERDICT[t]?.title || "On hold")}</span>
+          ${sel ? `<span class="q-reason">${esc(verdictReason(c))}</span>
+            <span class="q-foot">Payer ${esc(p.sender)}</span>` : ""}
         </li>`;
     };
     const group = (id, label, list) => {
       const isOpen = state.groups[id];
-      return `<li class="q-group" data-group="${id}">${isOpen ? "▾" : "▸"} ${label} (${list.length})</li>`
-        + (isOpen ? list.map(item).join("") || `<li class="muted small" style="cursor:default;padding:4px 10px">None</li>` : "");
+      return `<li class="q-group-row"><button class="q-group" data-group="${id}" aria-expanded="${isOpen}">${isOpen ? "\u25be" : "\u25b8"} ${label} (${list.length})</button></li>`
+        + (isOpen ? list.map(item).join("") || `<li class="muted small">None</li>` : "");
     };
-    $("queue").innerHTML = !cases.length ? `<li class="muted">No payments yet.</li>`
-      : group("needs", "Needs decision", open) + group("done", "Done", done);
-    for (const c of cases) state.seen.add(c.case_id);
-    state.firstLoad = false;
+    const queue = $("queue");
+    const html = group("needs", "Needs decision", cases.filter(needsDecision))
+      + group("done", "Done", cases.filter((c) => !needsDecision(c)));
+    const key = JSON.stringify([state.selected, html, cases.length, state.cases.length]);
+    if (key === state.queueKey) return;
+    state.queueKey = key;
+
+    const panel = queue.closest(".panel");
+    const previousRow = queue.querySelector(".selected");
+    const selectedTop = previousRow?.dataset.case === state.selected ? previousRow.getBoundingClientRect().top : null;
+    const focused = queue.contains(document.activeElement) ? document.activeElement.dataset : null;
+    queue.innerHTML = html;
+    const nextTop = queue.querySelector(".selected")?.getBoundingClientRect().top;
+    if (selectedTop != null && nextTop != null) panel.scrollTop += nextTop - selectedTop;
+    if (focused) {
+      [...queue.querySelectorAll("[data-case], [data-group]")].find((row) =>
+        focused.case ? row.dataset.case === focused.case : row.dataset.group === focused.group)
+        ?.focus({ preventScroll: true });
+    }
+    $("queue-count").textContent = `${cases.length} payment${cases.length === 1 ? "" : "s"}`;
   }
 
   // ---------- ownership chart ----------
@@ -572,51 +949,49 @@
 
   // The top of the case: what happened, why, and the buttons. Stays visible while scrolling.
   function renderDecideBar(c) {
-    const p = c.payment || {}, f = c.facts || {}, m = c.model || {}, g = c.gate || {};
+    const p = c.payment || {}, f = c.facts || {};
     const allowed = c.allowed_actions || [];
     const h = c.human;
-    const v = VERDICT[g.tier] || { title: "Investigating" };
-    let title = v.title;
-    if (h) title = didBy(h);
-
-    const sp = f.sanctioned_ownership_pct;
-    const chips = [
-      sp ? `<span class="chip">Sanctioned ownership <b>${esc(pct(sp))}</b></span>` : "",
-      f.citations_total != null ? `<span class="chip ${f.citations_verified < f.citations_total ? "bad" : ""}">Evidence checked <b>${esc(f.citations_verified)}/${esc(f.citations_total)}</b></span>` : "",
-      m.recommendation ? `<span class="chip">AI said <b>${esc(m.recommendation)}</b> · ${c.overruled_model ? `<b class="bad">code overruled it</b>` : "code agreed"}</span>` : "",
-      c.timings?.decided_at ? `<span class="chip">Decided in <b>${esc(seconds(c.timings.received_at, c.timings.decided_at))}</b></span>` : "",
-    ].join("");
-
+    const tier = verdictTier(c);
+    const title = VERDICT[tier]?.title || "On hold";
+    const facts = [
+      f.sanctioned_ownership_pct != null ? ['Sanctioned ownership', pct(f.sanctioned_ownership_pct)] : null,
+      f.citations_total > 0 ? ['Verified quotes', f.citations_verified + '/' + f.citations_total] : null,
+    ].filter(Boolean);
     const sent = (c.requests_sent || []).map((r) => `<div>Request sent to ${esc(r.to)} by ${esc(r.by)} · ${esc(clock(r.at))}</div>`).join("");
     const decided = (h || sent) ? `<div class="decided">${h ? `${esc(didBy(h))} · ${esc(clock(h.at))}${h.note ? ` · “${esc(h.note)}”` : ""}` : ""}
         ${c.needs_second_reviewer ? `<div class="second-reviewer">Needs a second reviewer</div>` : ""}${sent}</div>` : "";
     const buttons = allowed.length ? `<div class="decide-row">
-        <input id="human-note" class="note" type="text" placeholder="Note (needed to release or dispute)">
-        ${allowed.map((a) => `<button class="${ACTION_CLASS[a] ?? ""}" data-action="${esc(a)}">${esc(ACTION_LABEL[a] || a)}</button>`).join("")}
-      </div><p id="action-error" class="action-error" hidden></p>` : "";
+        <input id="human-note" class="note" type="text" aria-label="Decision note" placeholder="Decision note">
+        <div id="decision-actions">${allowed.map((a) => `<button class="${ACTION_CLASS[a] ?? ""}" data-action="${esc(a)}">${esc(ACTION_LABEL[a] || a)}</button>`).join("")}</div>
+        <button id="confirm-action" hidden></button><button id="cancel-action" hidden>Cancel</button>
+      </div><p id="action-error" class="action-error" role="alert" hidden></p>` : "";
 
     return `<div class="decide-bar">
         <div class="case-head">
           <div>
             <h2 class="recipient">${esc(p.recipient)}</h2>
-            <div class="case-sub">from ${esc(p.sender)} · ${esc(c.case_id)}</div>
+            <div class="case-sub">Payer ${esc(p.sender)} · ${esc(c.case_id)}</div>
           </div>
           <div><div class="amount">${esc(money(p.amount, p.currency))}</div><div class="pay-status ${esc(p.status)}">${esc(p.status)}</div></div>
         </div>
-        <div class="verdict v-${esc(g.tier)}" style="margin-top:10px">
+        <div class="verdict v-${esc(tier)}">
           <div>
-            <div class="v-title">${esc(title)}</div>
-            <div class="v-why">${esc(plainReason(c))}</div>
+            <div class="v-title">${statusShape(tier)}${esc(title)}</div>
+            <div class="v-why">${esc(verdictReason(c))}</div>
           </div>
+          ${c.overruled_model ? `<div class="overruled">AI overruled</div>` : ""}
         </div>
-        <div class="chips">${chips}</div>
+        ${paymentRoute(c, tier)}
+        ${facts.length ? `<dl class="case-facts">${facts.map(([label, value]) =>
+          `<div><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}</dl>` : ""}
         ${decided}${buttons}
       </div>`;
   }
 
   // A folded section that remembers whether it was open across refreshes.
-  function fold(id, title, hint, body, openByDefault = false) {
-    const isOpen = state.open.has(id) || (openByDefault && !state.closed.has(id));
+  function fold(id, title, hint, body) {
+    const isOpen = state.open.has(id);
     return `<details class="fold" data-fold="${esc(id)}" ${isOpen ? "open" : ""}>
         <summary><span>${title}${hint ? `<span class="s-hint">${hint}</span>` : ""}</span></summary>
         <div class="fold-body">${body}</div>
@@ -628,7 +1003,8 @@
     const c = state.cases.find((x) => x.case_id === state.selected);
     const key = c ? JSON.stringify(c) : `none:${state.selected}:${state.cases.length}`;
     if (key === state.caseKey) return;   // never wipe a note being typed
-    const note = $("human-note")?.value || "";
+    const note = state.renderedCase === c?.case_id ? $("human-note")?.value : "";
+    state.renderedCase = c?.case_id;
     state.caseKey = key;
     const el = $("case");
     if (!c) {
@@ -637,9 +1013,7 @@
       return;
     }
     const p = c.payment || {}, m = c.model || {}, g = c.gate || {}, f = c.facts || {};
-    const recTier = REC_TIER[m.recommendation];
     const owners = (f.owner_screens || []).map((o) => screenRow(`Owner: ${o.owner}`, o)).join("");
-    const citeOk = (f.citations_verified ?? 0) >= (f.citations_total ?? 0);
 
     const hasOwners = (m.ownership_chain || []).length || (f.owner_screens || []).length;
     const gated = g.tier && g.tier !== "clear";
@@ -648,23 +1022,33 @@
       c.drafts?.document_request ? `<div class="draft-label">Request to the customer</div><div class="draft">${esc(c.drafts.document_request)}</div>` : "",
     ].join("");
 
+    const sections = [
+      ...(hasOwners ? [["ownership", "Ownership"]] : []),
+      ["evidence", "Evidence"], ["screening", "Name screening"],
+      ["payment", "Payment details"], ["ai-vs-code", "AI &amp; rules"], ["history", "Case history"],
+      ...(drafts ? [["drafts", "Drafts"]] : []), ...(gated ? [["demo", "Demo"]] : []),
+    ];
     el.className = "case";
     el.innerHTML = `
       ${renderDecideBar(c)}
       <div class="case-body">
+        <nav class="case-nav" aria-label="Case sections"><span class="case-nav-heading">Case sections</span>${sections.map(([id, label]) =>
+          `<button type="button" data-section="${id}">${label}</button>`).join("")}</nav>
+        <div class="case-content">
 
-        ${hasOwners ? `<section><h3>Who owns it</h3>${renderOwnership(c)}</section>` : ""}
+        ${hasOwners ? `<section id="ownership" tabindex="-1"><h3>Who owns it</h3>${renderOwnership(c)}</section>` : ""}
 
         ${fold("evidence", "Evidence",
           `${esc(f.citations_verified ?? 0)} of ${esc(f.citations_total ?? 0)} quotes found in their sources`,
-          renderFindings(c), gated)}
+          renderFindings(c))}
 
-        ${fold("ai-vs-code", "AI recommendation vs code decision", c.overruled_model ? "code overruled the AI" : "they agreed", `
+        ${fold("ai-vs-code", "AI recommendation vs code decision", c.overruled_model ? "AI overruled" : "", `
           <div class="decision">
             <div class="card">
               <div class="card-label">AI recommendation</div>
               <div class="big">${esc(m.recommendation || "none")}</div>
               <div class="small">${esc(m.summary || "")}</div>
+              ${c.timings?.decided_at ? `<div class="small muted">${esc(seconds(c.timings.received_at, c.timings.decided_at))}</div>` : ""}
             </div>
             <div class="arrow">→</div>
             <div class="card gate-${esc(g.tier)}">
@@ -672,29 +1056,30 @@
               <div class="big">${tierPill(g.tier)}</div>
               <div><span class="rule">${esc(g.rule || "")}</span></div>
               <div class="small" style="margin-top:6px">${esc(g.explanation || "")}</div>
-              ${c.overruled_model ? `<div class="overruled">⚠ The code overruled the AI: it said ${esc(m.recommendation)}, which would have meant ${esc(TIER_LABEL[recTier] || "?")}.</div>` : ""}
-            </div>
+                          </div>
           </div>`)}
 
-        ${fold("payment", "Payment details", esc(p.memo || ""), `
-          <div class="memo" style="margin-top:0"><span class="label">Memo</span>${esc(p.memo)} <span class="muted small">(untrusted text: the code never reads it)</span></div>
-          <p class="small muted" style="margin:8px 0 0">Payment ${esc(p.payment_id)} · from ${esc(p.sender)} · received ${esc(clock(c.timings?.received_at))}${c.timings?.decided_at ? ` · decided ${esc(clock(c.timings.decided_at))}` : ""}</p>`)}
+        ${fold("payment", "Payment details", "", `
+          <div class="memo" style="margin-top:0"><span class="label">Memo (not used in decision)</span>${esc(p.memo)}</div>
+          <p class="small muted" style="margin:8px 0 0">Payment ${esc(p.payment_id)} · payer ${esc(p.sender)} · received ${esc(clock(c.timings?.received_at))}${c.timings?.decided_at ? ` · decided ${esc(clock(c.timings.decided_at))}` : ""}</p>`)}
 
-        ${fold("screening", "Name screening", "closest names on the OFAC list", `
+        ${fold("screening", "Name screening", "", `
           <table class="screens">
             <thead><tr><th>Party</th><th>Closest list name</th><th>Entry</th><th>Score</th><th>DOB</th><th>Nationality</th></tr></thead>
-            <tbody>${screenRow(`Payee: ${p.recipient}`, f.recipient_screen)}${screenRow(`Sender: ${p.sender}`, f.sender_screen)}${owners}</tbody>
+            <tbody>${screenRow(`Payee: ${p.recipient}`, f.recipient_screen)}${screenRow(`Payer: ${p.sender}`, f.sender_screen)}${owners}</tbody>
           </table>`)}
 
-        ${drafts ? fold("drafts", "Drafted messages", "ready to send after review", drafts) : ""}
+        ${drafts ? fold("drafts", "Drafted messages", "", drafts) : ""}
 
-        ${gated ? fold("demo", "Test the safety check", "", `
+        ${gated ? fold("demo", "Demo", "", `
           <div class="sim-row" style="margin-top:0;border-top:0;padding-top:0">
             <button class="ghost" data-sim="${esc(c.case_id)}">Simulate wrong recommendation</button>
-            <span class="muted small">Forces the AI to say “clear”. Changes no payment.</span>
-          </div>${simBanner(c)}`) : ""}
+          </div><p id="sim-error" class="action-error" hidden></p>${simBanner(c)}`) : ""}
+        </div>
       </div>`;
     if (note && $("human-note")) $("human-note").value = note;
+    if (!c.allowed_actions?.includes(state.confirmAction)) state.confirmAction = null;
+    renderConfirmation();
   }
 
   // ---------- audit ----------
@@ -711,7 +1096,7 @@
       const id = `${a.ts}|${a.case_id}|${a.event}`;
       return `<li class="a-row ${state.auditOpen.has(id) ? "expanded" : ""}" data-row="${esc(id)}">
           <div class="a-top"><span><span class="a-actor ${cls}">${esc(actor.replace(/^human:/, ""))}</span> ${esc(String(a.event || "").replace(/_/g, " "))}
-            <a href="#" data-case="${esc(a.case_id)}">${esc(a.case_id)}</a></span><span class="muted">${esc(clock(a.ts))}</span></div>
+            <button type="button" class="audit-case" data-case="${esc(a.case_id)}">${esc(a.case_id)}</button></span><span class="muted">${esc(clock(a.ts))}</span></div>
           ${detail ? `<div class="a-detail">${esc(detail)}</div>` : ""}
         </li>`;
     }).join("") || `<li class="muted">No events yet.</li>`;
@@ -719,20 +1104,33 @@
 
   function renderAll() { renderQueue(); renderCase(); renderAudit(); }
   function select(id, render = true) {
+    if (state.selected !== id) {
+      state.confirmAction = null;
+      state.open.clear();
+      $("case").closest(".panel").scrollTop = 0;
+    }
     state.selected = id;
     history.replaceState(null, "", `${location.pathname}${location.search}#${encodeURIComponent(id)}`);
     if (render) renderAll();
   }
 
   // ---------- events ----------
+  $("queue-search").addEventListener("input", renderQueue);
+  $("queue").addEventListener("keydown", (ev) => {
+    const row = ev.target.closest("li[data-case]");
+    if (row && (ev.key === "Enter" || ev.key === " ")) {
+      ev.preventDefault();
+      select(row.dataset.case);
+    }
+  });
   $("queue").addEventListener("click", (ev) => {
-    const g = ev.target.closest("li[data-group]");
+    const g = ev.target.closest("button[data-group]");
     if (g) { state.groups[g.dataset.group] = !state.groups[g.dataset.group]; renderQueue(); return; }
     const li = ev.target.closest("li[data-case]");
     if (li) select(li.dataset.case);
   });
   $("audit").addEventListener("click", (ev) => {
-    const a = ev.target.closest("a[data-case]");
+    const a = ev.target.closest("button[data-case]");
     if (a) { ev.preventDefault(); select(a.dataset.case); return; }
     const row = ev.target.closest("li[data-row]");
     if (row) {
@@ -749,54 +1147,449 @@
   $("audit-toggle").addEventListener("click", () => setAudit(document.querySelector(".audit-panel").hidden));
   $("audit-close").addEventListener("click", () => setAudit(false));
   $("audit-filter").addEventListener("change", renderAudit);
-  window.addEventListener("hashchange", () => {
-    const id = decodeURIComponent(location.hash.slice(1));
-    if (id && id !== state.selected) select(id);
-  });
+  function renderDashboard() {
+    if (!location.hash) return;
+    if (state.selected && location.hash === DASHBOARD_HASH) select(state.selected, false);
+    if (!state.selected && state.cases.length) {
+      select([...state.cases].sort(compareCases)[0].case_id, false);
+    }
+    renderAll();
+  }
+
+  function showRoute() {
+    const inDashboard = Boolean(location.hash);
+    document.querySelector(".landing").hidden = inDashboard;
+    document.querySelector(".topbar").hidden = !inDashboard;
+    document.querySelector(".layout").hidden = !inDashboard;
+    if (!inDashboard) return;
+    const id = hashCase();
+    if (id && id !== state.selected) select(id, false);
+    renderDashboard();
+  }
+
+  window.addEventListener("hashchange", showRoute);
+  showRoute();
+
+  const previewCases = {
+    hold: { verdict: "On hold", reason: "The ownership stake could not be verified.", color: "#ffc283", stake: "Stake unknown", end: .67 },
+    stopped: { verdict: "Stopped", reason: "A sanctioned owner holds a 60% stake.", color: "#ffa1ab", stake: "60% stake", end: .67 },
+    cleared: { verdict: "Cleared", reason: "Screening found no sanctions match.", color: "#8ce6cb", stake: "40% stake", end: 1 },
+  };
+  const previewButtons = [...document.querySelectorAll("[data-preview]")];
+  const canvas = document.querySelector(".screening-canvas");
+  const ctx = canvas.getContext("2d");
+  const motion = matchMedia("(prefers-reduced-motion: reduce)");
+  const pointer = { x: -1000, y: -1000 };
+  let scenario = "hold";
+  let frame = 0;
+  let width = 0, height = 0;
+
+  function activatePreview(key) {
+    if (scenario === key) return;
+    scenario = key;
+    const { verdict, reason } = previewCases[key];
+    $("preview-result").dataset.demoStatus = key;
+    $("preview-verdict").textContent = verdict;
+    $("preview-reason").textContent = reason;
+    for (const item of previewButtons) item.setAttribute("aria-pressed", item.dataset.preview === key);
+    scheduleScene();
+  }
+
+  for (const button of previewButtons) {
+    const activate = () => activatePreview(button.dataset.preview);
+    button.addEventListener("pointerenter", (event) => { if (event.pointerType === "mouse") activate(); });
+    button.addEventListener("focus", activate);
+    button.addEventListener("click", activate);
+  }
+
+  function scheduleScene() {
+    if (ctx && !frame) frame = requestAnimationFrame(drawScene);
+  }
+
+  function drawScene(time) {
+    frame = 0;
+    if (!width || !height || document.querySelector(".landing").hidden) return;
+    const { color, stake, end } = previewCases[scenario];
+    const t = motion.matches ? 0 : time / 1000;
+    const compact = matchMedia("(max-width: 800px)").matches;
+    const xStart = compact ? .08 : .20;
+    const xSpan = .92 - xStart;
+    const project = (x, y, phase = 0) => {
+      const px = (xStart + x * xSpan) * width;
+      const py = y * height;
+      const distance = Math.hypot(px - pointer.x, py - pointer.y);
+      const lift = motion.matches ? 0 : Math.max(0, 1 - distance / 145);
+      return [px + (px - pointer.x) * lift * .22, py + (py - pointer.y) * lift * .22 + Math.sin(t * .85 + phase) * 6];
+    };
+    ctx.clearRect(0, 0, width, height);
+
+    for (let i = 0; i < 175; i++) {
+      const [x, y] = project((i * 61 % 179) / 179, .1 + .78 * (i * 103 % 181) / 181, i);
+      const distance = Math.hypot(x - pointer.x, y - pointer.y);
+      const lit = Math.max(0, 1 - distance / 135);
+      ctx.fillStyle = lit > .1 ? color : "rgba(151,174,251,.23)";
+      ctx.beginPath();
+      ctx.arc(x, y, 1 + lit * 1.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const payer = project(0, .57);
+    const payee = project(.31, .57);
+    const decision = project(.69, .57);
+    const payment = project(1, .57);
+    const owner = project(.38, .28);
+    const routes = [
+      { from: payer, to: payee, live: true },
+      { from: payee, to: decision, live: true },
+      { from: decision, to: payment, live: end === 1, result: true },
+      { from: owner, to: decision, live: true, result: true, bend: true },
+    ];
+    routes.forEach(({ from, to, live, result, bend }, index) => {
+      const [x1, y1] = from;
+      const [x2, y2] = to;
+      const midX = bend ? x2 : (x1 + x2) / 2;
+      const midY = bend ? y1 : (y1 + y2) / 2;
+      const at = (n) => {
+        const rest = 1 - n;
+        return [rest * rest * x1 + 2 * rest * n * midX + n * n * x2,
+          rest * rest * y1 + 2 * rest * n * midY + n * n * y2];
+      };
+      const line = ctx.createLinearGradient(x1, y1, x2, y2);
+      line.addColorStop(0, live ? "#869ee89c" : color + "50");
+      line.addColorStop(1, live ? (result ? color : "#c1cdff") : color + "00");
+      ctx.strokeStyle = line;
+      ctx.lineWidth = result ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.quadraticCurveTo(midX, midY, x2, y2);
+      ctx.stroke();
+
+      if (!live || motion.matches) return;
+      const head = (t * .52 + index * .27) % 1;
+      for (let i = 5; i >= 0; i--) {
+        const n = head - i * .018;
+        if (n < 0) continue;
+        const [x, y] = at(n);
+        ctx.globalAlpha = 1 - i / 6;
+        ctx.fillStyle = result ? color : "#d5e1ff";
+        ctx.beginPath();
+        ctx.arc(x, y, (5 - i * .5), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    });
+    const nodes = [
+      [payer, "Payer", "#a9baff"], [payee, "Payee", "#a9baff"],
+      [owner, stake, color], [decision, previewCases[scenario].verdict, color],
+      [payment, "Payment", end === 1 ? color : "#8490ad"],
+    ];
+    nodes.forEach(([[x, y], label, ink], index) => {
+      const radius = index === 3 ? 19 : 10;
+      const glow = ctx.createRadialGradient(x, y, 0, x, y, radius * 3);
+      glow.addColorStop(0, ink + "8c");
+      glow.addColorStop(1, ink + "00");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - radius * 3, y - radius * 3, radius * 6, radius * 6);
+      ctx.strokeStyle = ink;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(x, y, radius + (index === 3 ? Math.sin(t * 2) * 3 : 0), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = ink;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = index === 3 ? "600 13px system-ui" : "12px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText(label, x, y + (index === 2 ? -23 : radius + 21));
+    });
+    if (!motion.matches) scheduleScene();
+  }
+
+  if (ctx) {
+    new ResizeObserver(([entry]) => {
+      ({ width, height } = entry.contentRect);
+      const scale = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(width * scale);
+      canvas.height = Math.round(height * scale);
+      ctx.setTransform(scale, 0, 0, scale, 0, 0);
+      scheduleScene();
+    }).observe(canvas);
+    canvas.addEventListener("pointermove", (event) => {
+      pointer.x = event.offsetX;
+      pointer.y = event.offsetY;
+      scheduleScene();
+    });
+    canvas.addEventListener("pointerleave", () => {
+      pointer.x = pointer.y = -1000;
+      scheduleScene();
+    });
+    motion.addEventListener("change", scheduleScene);
+  }
+
   const savedName = localStorage.getItem("reviewer");
   if (savedName) $("reviewer").value = savedName;
   $("reviewer").addEventListener("input", () => localStorage.setItem("reviewer", reviewer()));
 
   $("case").addEventListener("toggle", (ev) => {
     const id = ev.target.dataset?.fold;
-    if (!id) return;
-    if (ev.target.open) { state.open.add(id); state.closed.delete(id); } else { state.open.delete(id); state.closed.add(id); }
+    if (!id || !ev.target.isConnected) return;
+    if (ev.target.open) state.open.add(id);
+    else state.open.delete(id);
   }, true);
 
+  function renderConfirmation() {
+    const confirm = $("confirm-action");
+    if (!confirm) return;
+    const action = state.confirmAction;
+    $("decision-actions").hidden = Boolean(action);
+    $("cancel-action").hidden = !action;
+    confirm.hidden = !action;
+    confirm.className = ACTION_CLASS[action] || "";
+    confirm.textContent = action === "block" ? "Confirm block" : "Confirm release";
+    document.querySelectorAll("#decision-actions button, #confirm-action, #cancel-action")
+      .forEach((button) => { button.disabled = state.submitting; });
+  }
+
   $("case").addEventListener("click", async (ev) => {
+    const jump = ev.target.closest("[data-section]");
+    if (jump) {
+      const id = jump.dataset.section;
+      if (id === "history") {
+        $("audit-filter").checked = true;
+        setAudit(true);
+        renderAudit();
+        $("audit-filter").focus();
+        return;
+      }
+      const section = id === "ownership" ? $(id) : $("case").querySelector('details[data-fold="' + id + '"]');
+      if (section.tagName === "DETAILS") section.open = true;
+      const panel = section.closest(".panel");
+      const bar = panel.querySelector(".decide-bar");
+      const stickyHeight = getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;
+      if (panel.scrollHeight > panel.clientHeight) {
+        panel.scrollTop += section.getBoundingClientRect().top - panel.getBoundingClientRect().top - stickyHeight - 10;
+      } else {
+        section.scrollIntoView({ block: "start" });
+      }
+      (section.querySelector("summary") || section).focus({ preventScroll: true });
+      return;
+    }
     const pill = ev.target.closest("[data-finding]");
     if (pill) {
       ev.preventDefault();
       const el = $(`finding-${pill.dataset.finding}`);
-      if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.animate([{ background: "#fff2b3" }, { background: "transparent" }], 1600); }
+      if (el) { el.closest("details").open = true; el.scrollIntoView({ behavior: "smooth", block: "center" }); el.animate([{ background: "#fff2b3" }, { background: "transparent" }], 1600); }
       return;
     }
     const simBtn = ev.target.closest("[data-sim]");
     if (simBtn) {
       simBtn.disabled = true;
+      $("sim-error").hidden = true;
       try { await post(`/api/cases/${encodeURIComponent(simBtn.dataset.sim)}/simulate`); await refresh(); }
-      catch (e) { alert(e.message); simBtn.disabled = false; }
+      catch (e) {
+        if (simBtn.isConnected) {
+          $("sim-error").textContent = e.message;
+          $("sim-error").hidden = false;
+          simBtn.disabled = false;
+        }
+      }
       return;
     }
     const btn = ev.target.closest("button[data-action]");
-    if (!btn) return;
-    const action = btn.dataset.action;
+    if (state.submitting) return;
+    if (ev.target.id === "cancel-action") {
+      const previous = state.confirmAction;
+      state.confirmAction = null;
+      $("action-error").hidden = true;
+      renderConfirmation();
+      document.querySelector(`button[data-action="${previous}"]`)?.focus();
+      return;
+    }
+    const confirming = ev.target.id === "confirm-action";
+    const action = confirming ? state.confirmAction : btn?.dataset.action;
+    const selected = state.cases.find((c) => c.case_id === state.selected);
+    if (!selected?.allowed_actions?.includes(action)) return;
     const note = ($("human-note")?.value || "").trim();
     const err = $("action-error");
     const fail = (msg) => { err.textContent = msg; err.hidden = false; };
     const by = reviewer();
     if (!by) { $("reviewer").focus(); return fail("Enter your name in Reviewer at the top first."); }
     if (NOTE_REQUIRED.has(action) && !note) { $("human-note").focus(); return fail(`A note is required to ${ACTION_LABEL[action].toLowerCase()}.`); }
-    document.querySelectorAll("button[data-action]").forEach((b) => (b.disabled = true));
+    err.hidden = true;
+    if (!confirming && (action === "release" || action === "block")) {
+      state.confirmAction = action;
+      renderConfirmation();
+      $("confirm-action").focus();
+      return;
+    }
+    state.submitting = true;
+    renderConfirmation();
     try {
       await post(`/api/cases/${encodeURIComponent(state.selected)}/human`, { action, by, note });
-      state.caseKey = "";
+      if (state.selected === selected.case_id) state.confirmAction = null;
       await refresh();
     } catch (e) {
-      fail(e.message);
-      document.querySelectorAll("button[data-action]").forEach((b) => (b.disabled = false));
+      if (state.selected === selected.case_id && $("action-error")) {
+        $("action-error").textContent = e.message;
+        $("action-error").hidden = false;
+      }
+    } finally {
+      state.submitting = false;
+      renderConfirmation();
     }
   });
+
+  const risk = { data: null, busy: false };
+  const riskDialog = $("risk-dialog");
+  const riskChoice = () => ({
+    profile: riskDialog.querySelector('input[name="risk-profile"]:checked')?.value,
+    dataset: $("risk-dataset").value,
+  });
+  const riskLabel = (collection, id) => risk.data?.[collection]?.find((item) => item.id === id)?.label || id || "None";
+  const riskMessage = (message) => { $("risk-message").textContent = message; };
+
+  function updateRiskControls() {
+    const { profile, dataset } = riskChoice();
+    const confirming = !$("risk-confirm").hidden;
+    const locked = risk.busy || confirming || !risk.data;
+    $("risk-dataset").disabled = locked;
+    $("risk-profiles").disabled = locked;
+    $("risk-save").disabled = locked || !profile || !dataset
+      || (profile === risk.data.selected && dataset === risk.data.selected_dataset);
+    $("risk-rerun").disabled = locked || !profile || !dataset;
+    $("risk-apply").disabled = risk.busy;
+    $("risk-cancel").disabled = risk.busy;
+    riskDialog.setAttribute("aria-busy", String(risk.busy));
+  }
+
+  function riskTable(headers, rows) {
+    return `<div class="risk-table"><table class="screens">
+      <thead><tr>${headers.map((label) => `<th scope="col">${esc(label)}</th>`).join("")}</tr></thead>
+      <tbody>${rows.map((row) => `<tr>${row.map((value) => `<td>${esc(value ?? "?")}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div>`;
+  }
+
+  function renderRisk() {
+    const data = risk.data;
+    $("risk-dataset").innerHTML = (data.datasets || []).map(({ id, label, count }) =>
+      `<option value="${esc(id)}">${esc(label)} ? ${esc(count)} payments</option>`).join("");
+    $("risk-dataset").value = data.selected_dataset || "samples16";
+    $("risk-options").innerHTML = (data.profiles || []).map((profile) => `<label class="risk-profile">
+      <input type="radio" name="risk-profile" value="${esc(profile.id)}" ${profile.id === data.selected ? "checked" : ""}>
+      <strong>${esc(profile.label)}</strong><small>${esc(profile.description)}</small></label>`).join("");
+    const applied = data.applied ? `${riskLabel("profiles", data.applied)} ? ${riskLabel("datasets", data.applied_dataset)}` : "None";
+    $("risk-applied").textContent = "Last applied: " + applied;
+    $("risk-applied").hidden = false;
+    const run = data.last_run;
+    if (!run) {
+      $("risk-results").innerHTML = "<h3>Latest run</h3><p>No sample run recorded.</p>";
+      return;
+    }
+    const comparison = run.profile_comparison || [];
+    const batch = run.dataset === "batch100";
+    const tierName = (decision) => VERDICT[decision?.tier]?.title || decision?.tier || "?";
+    const results = run.results || [];
+    const source = run.source;
+    const when = run.ran_at ? new Date(run.ran_at).toLocaleString() : "";
+    $("risk-results").innerHTML = `<h3>Latest run</h3>
+      <p>${esc(run.label || riskLabel("profiles", run.profile))} ? ${esc(riskLabel("datasets", run.dataset))} ? ${esc(run.sample_count ?? results.length)} payments ${when ? "? " + esc(when) : ""}</p>
+      <dl class="risk-metrics">${[["Cleared", run.counts?.clear], ["On hold", run.counts?.hold], ["Human review", run.counts?.human_gate], ["Changed", run.changed_count]].map(([label, count]) =>
+        `<div><dt>${label}</dt><dd>${esc(count ?? "?")}</dd></div>`).join("")}</dl>
+      ${source ? `<p class="muted small">${esc(source.source)} ? ${esc(source.entry_count)} entries ? SHA-256 ${esc(String(source.content_sha256 || "").slice(0, 16))}</p>` : ""}
+      ${comparison.length ? riskTable(
+        ["Risk appetite", "Cleared", "On hold", "Human review", ...(batch ? ["Expected matches", "Unsafe clears vs labels", "Extra holds vs labels"] : [])],
+        comparison.map((item) => [item.label, item.counts?.clear, item.counts?.hold, item.counts?.human_gate,
+          ...(batch ? [`${item.expected_matches}/${run.sample_count}`, item.unsafe_clearances, item.unnecessary_holds] : [])])) : ""}
+      ${results.length ? `<details><summary>Payment results (${esc(results.length)})</summary>${riskTable(
+        ["Case", "Payee", "Amount", batch ? "Balanced baseline" : "Original decision", "Rerun", "Reason"],
+        results.map((item) => [item.case_id, item.recipient, money(item.amount, item.currency), tierName(item.before), tierName(item.after), item.after?.explanation]))}</details>` : ""}
+      ${run.limitations ? `<p class="muted small">${esc(run.limitations)}</p>` : ""}`;
+  }
+
+  async function loadRisk() {
+    if (risk.busy) return;
+    risk.busy = true;
+    $("risk-retry").hidden = true;
+    updateRiskControls();
+    riskMessage("Loading risk settings?");
+    try {
+      const data = await getJSON("/api/risk");
+      if (!Array.isArray(data?.profiles) || !Array.isArray(data?.datasets)) throw new Error("Risk settings were unavailable.");
+      risk.data = data;
+      renderRisk();
+      riskMessage("");
+    } catch (error) {
+      if (!risk.data) $("risk-retry").hidden = false;
+      riskMessage("Could not load risk settings. " + error.message);
+    } finally {
+      risk.busy = false;
+      updateRiskControls();
+    }
+  }
+
+  async function changeRisk(rerun) {
+    const choice = riskChoice();
+    if (!risk.data || risk.busy || !choice.profile || !choice.dataset) return;
+    risk.busy = true;
+    updateRiskControls();
+    riskMessage(rerun ? "Rerunning sample payments?" : "Saving selection?");
+    try {
+      if (rerun) {
+        const run = await post("/api/risk/rerun", choice);
+        Object.assign(risk.data, {
+          selected: choice.profile, selected_dataset: choice.dataset,
+          applied: choice.profile, applied_dataset: choice.dataset, last_run: run,
+        });
+        await refresh();
+        if (!state.cases.some((c) => c.case_id === state.selected) && state.cases.length) {
+          select([...state.cases].sort(compareCases)[0].case_id);
+        }
+        riskMessage("Rerun complete. The shared demo queue has been updated.");
+      } else {
+        const response = await fetch("/api/risk", {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(choice),
+        });
+        const updated = await response.json().catch(() => null);
+        if (!response.ok) throw new Error(typeof updated?.detail === "string" ? updated.detail : `HTTP ${response.status}`);
+        Object.assign(risk.data, updated, { selected: choice.profile, selected_dataset: choice.dataset });
+        riskMessage("Selection saved for the next run.");
+      }
+      $("risk-confirm").hidden = true;
+      renderRisk();
+    } catch (error) {
+      riskMessage((rerun ? "Rerun failed. " : "Save failed. ") + error.message);
+    } finally {
+      risk.busy = false;
+      updateRiskControls();
+    }
+  }
+
+  $("risk-open").addEventListener("click", () => {
+    riskDialog.showModal();
+    $("risk-confirm").hidden = true;
+    const choice = riskChoice();
+    if (!risk.data || (choice.profile === risk.data.selected && choice.dataset === risk.data.selected_dataset)) loadRisk();
+    else updateRiskControls();
+  });
+  $("risk-close").addEventListener("click", () => riskDialog.close());
+  $("risk-retry").addEventListener("click", loadRisk);
+  $("risk-dataset").addEventListener("change", updateRiskControls);
+  $("risk-options").addEventListener("change", updateRiskControls);
+  $("risk-save").addEventListener("click", () => changeRisk(false));
+  $("risk-rerun").addEventListener("click", () => {
+    const { profile, dataset } = riskChoice();
+    $("risk-confirm-text").textContent = `Run ${riskLabel("datasets", dataset)} with ${riskLabel("profiles", profile)}? This replaces the shared demo queue and resets simulated decisions on cases in this run. Audit history is retained.`;
+    $("risk-confirm").hidden = false;
+    updateRiskControls();
+    $("risk-apply").focus();
+  });
+  $("risk-cancel").addEventListener("click", () => {
+    $("risk-confirm").hidden = true;
+    updateRiskControls();
+    $("risk-rerun").focus();
+  });
+  $("risk-apply").addEventListener("click", () => changeRisk(true));
 
   refresh();
   setInterval(refresh, POLL_MS);
