@@ -1,7 +1,10 @@
 """FastAPI routes and the page. Run: uvicorn app.main:app --port 8000"""
 import json
+from collections import Counter
 from contextlib import asynccontextmanager
 from html import escape
+from threading import Lock
+from uuid import uuid4
 
 import httpx
 from fastapi import FastAPI, HTTPException, Request
@@ -11,7 +14,7 @@ from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from pymongo import DESCENDING
 
-from app import agent, config, db, gate, pipeline, sdn
+from app import agent, config, db, gate, pipeline, risk, sdn
 
 GATED = {"strong_identity_match", "sanctioned_ownership_50"}
 UNCERTAIN = {"near_miss_dob", "citation_failed"}
@@ -167,6 +170,150 @@ def simulate(case_id: str):
     pipeline.audit(case_id, "simulation", "simulated_wrong_recommendation",
                    {"forced_recommendation": "clear", "tier": decision["tier"], "rule": decision["rule"]})
     return jsonable_encoder(result)
+
+
+# ---------- risk appetite: a read-only what-if over the real cases ----------
+# Aggressive, Balanced and Conservative are the gate's own loose, standard and strict levels.
+# A rerun passes each real case's saved gate facts through gate.decide again at the chosen level and
+# reports what would differ. It writes nothing: no payment, case or STRICTNESS setting changes.
+RISK_LIMITS = (
+    "What-if replay only. Each real case's saved gate facts are run again through the real gate at the "
+    "chosen strictness (Aggressive is loose, Balanced is standard, Conservative is strict). Nothing is "
+    "written: no payment, case or STRICTNESS setting changes, and no new screening or AI investigation "
+    "runs. A case with no saved gate facts keeps its original decision. Runs are kept in memory and "
+    "reset when the server restarts."
+)
+RISK_DATASETS = {"samples16": "Live queue, without the batch", "batch100": "100-payment batch, as processed"}
+_risk_lock = Lock()
+_risk = {"selected": None, "selected_dataset": "samples16", "last_run": None, "history": []}
+
+
+class RiskChoice(BaseModel):
+    profile: str | None = None
+    dataset: str | None = None
+
+
+def _batch_labels() -> dict:
+    """Payment id to expected label for seed/batch100.json. Labels are read only to score a finished run."""
+    path = config.ROOT / "seed" / "batch100.json"
+    if not path.exists():
+        return {}
+    return {p["payment"]["payment_id"]: p.get("label") or {} for p in json.loads(path.read_text())["payments"]}
+
+
+def _live_profile() -> str:
+    level = config.STRICTNESS if config.STRICTNESS in gate.LEVELS else "strict"
+    return next(p["id"] for p in risk.PROFILES if p["strictness"] == level)
+
+
+def _risk_cases(dataset: str) -> list[dict]:
+    labels = _batch_labels()
+    out = []
+    for c in db.cases().find({}, {"_id": 0}).sort("case_id", 1):
+        pid = (c.get("payment") or {}).get("payment_id")
+        if not c.get("gate") or (pid in labels) != (dataset == "batch100"):
+            continue
+        c["expected"] = labels.get(pid) or {}
+        out.append(c)
+    return out
+
+
+def _risk_choice(body: RiskChoice) -> tuple[dict, str]:
+    try:
+        profile = risk.profile_for(body.profile)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc))
+    dataset = body.dataset or _risk["selected_dataset"]
+    if dataset not in RISK_DATASETS:
+        raise HTTPException(422, "Choose samples16 or batch100.")
+    return profile, dataset
+
+
+def _risk_snapshot() -> dict:
+    counts = {d: len(_risk_cases(d)) for d in RISK_DATASETS}
+    live = _live_profile()
+    dataset = _risk["selected_dataset"]
+    return {
+        "mode": "live", "selected": _risk["selected"] or live, "applied": live,
+        "profiles": list(risk.PROFILES),
+        "datasets": [{"id": d, "label": label, "count": counts[d]} for d, label in RISK_DATASETS.items()],
+        "selected_dataset": dataset, "applied_dataset": dataset, "sample_count": counts[dataset],
+        "last_run": _risk["last_run"], "history": _risk["history"], "limitations": RISK_LIMITS,
+    }
+
+
+def _replay(case: dict, level: str) -> dict:
+    facts = case.get("gate_facts")
+    if not facts:  # nothing to replay, so the original decision stands
+        return {**case["gate"], "strictness": level}
+    return gate.decide(facts, strictness=level)
+
+
+@app.get("/risk-appetite", response_class=HTMLResponse)
+def risk_page():
+    return (config.ROOT / "app" / "templates" / "risk.html").read_text(encoding="utf-8")
+
+
+@app.get("/api/risk")
+def risk_get():
+    with _risk_lock:
+        return jsonable_encoder(_risk_snapshot())
+
+
+@app.get("/api/risk/runs/latest")
+def risk_latest():
+    return jsonable_encoder(_risk["last_run"])
+
+
+@app.put("/api/risk")
+def risk_put(body: RiskChoice):
+    profile, dataset = _risk_choice(body)
+    with _risk_lock:
+        _risk["selected"], _risk["selected_dataset"] = profile["id"], dataset
+        return jsonable_encoder(_risk_snapshot())
+
+
+@app.post("/api/risk/rerun")
+def risk_rerun(body: RiskChoice):
+    profile, dataset = _risk_choice(body)
+    with _risk_lock:
+        cases = _risk_cases(dataset)
+        if not cases:
+            raise HTTPException(422, "There are no processed payments in that dataset yet.")
+        tiers = ("clear", "hold", "human_gate")
+        results, after_tiers = [], Counter()
+        for c in cases:
+            after = _replay(c, profile["strictness"])
+            after_tiers[after["tier"]] += 1
+            before = {k: c["gate"].get(k) for k in ("tier", "rule")}
+            results.append({
+                "case_id": c["case_id"], "recipient": c["payment"]["recipient"],
+                "amount": c["payment"]["amount"], "currency": c["payment"]["currency"],
+                "before": before, "after": after, "expected": c["expected"] or None,
+                "changed": before["tier"] != after["tier"] or before["rule"] != after["rule"],
+            })
+        comparisons = []
+        for policy in risk.PROFILES:
+            got = [(c["expected"].get("tier"), _replay(c, policy["strictness"])["tier"]) for c in cases]
+            totals = Counter(t for _, t in got)
+            comparisons.append({
+                **policy, "counts": {t: totals[t] for t in tiers},
+                "unsafe_clearances": sum(e in {"hold", "human_gate"} and t == "clear" for e, t in got),
+                "unnecessary_holds": sum(e == "clear" and t != "clear" for e, t in got),
+                "expected_matches": sum(e == t for e, t in got) if dataset == "batch100" else None,
+            })
+        run = {
+            "run_id": uuid4().hex, "mode": "live", "profile": profile["id"], "label": profile["label"],
+            "strictness": profile["strictness"], "ran_at": pipeline.now(),
+            "counts": {t: after_tiers[t] for t in tiers}, "dataset": dataset, "sample_count": len(cases),
+            "comparison_baseline": "The decision the real gate recorded for each case", "source": None,
+            "profile_comparison": comparisons, "changed_count": sum(r["changed"] for r in results),
+            "results": results, "limitations": RISK_LIMITS,
+        }
+        run = jsonable_encoder(run)
+        _risk["selected"], _risk["selected_dataset"], _risk["last_run"] = profile["id"], dataset, run
+        _risk["history"] = ([{k: v for k, v in run.items() if k != "results"}] + _risk["history"])[:20]
+        return run
 
 
 @app.get("/api/audit")

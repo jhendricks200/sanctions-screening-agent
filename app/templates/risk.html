@@ -1,0 +1,631 @@
+<!doctype html>
+<!-- Risk appetite workbench. Demo-only policy simulation; no payment movement or live OFAC re-screening. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Risk appetite · Sanctions investigator</title>
+<style>
+  :root {
+    --bg:#f5f5f2; --panel:#fff; --ink:#1b1d21; --muted:#6b6f76; --line:#e3e3de;
+    --clear:#1f7a4d; --clear-bg:#e5f3eb; --hold:#9a6200; --hold-bg:#fdf1dc;
+    --gate:#b42318; --gate-bg:#fde8e6; --accent:#23395d; --accent-soft:#eef2f8;
+    --mono:ui-monospace,"SFMono-Regular",Consolas,monospace;
+  }
+  * { box-sizing:border-box; }
+  html { min-height:100%; scroll-behavior:smooth; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink); font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  a { color:var(--accent); text-underline-offset:3px; }
+  button,input { font:inherit; }
+  button { cursor:pointer; }
+  button:disabled { cursor:not-allowed; opacity:.55; }
+  :focus-visible { outline:3px solid #6e83a5; outline-offset:3px; }
+  .topbar { display:flex; align-items:center; justify-content:space-between; gap:16px; padding:12px clamp(16px,4vw,48px); background:var(--panel); border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:11px; }
+  .brand-mark { width:28px; height:28px; border-radius:6px; background:linear-gradient(135deg,var(--accent),#60799f); position:relative; }
+  .brand-mark:after { content:""; position:absolute; inset:7px; border:1.5px solid #fff; border-radius:2px; transform:rotate(45deg); }
+  .brand-name { margin:0; font-size:16px; font-weight:650; letter-spacing:-.02em; }
+  .brand-sub { margin:0; color:var(--muted); font-size:11px; }
+  .top-actions { display:flex; align-items:center; gap:14px; }
+  .back-link { font-size:13px; font-weight:600; text-decoration:none; }
+  .back-link:hover { text-decoration:underline; }
+  .conn { border-radius:999px; background:var(--line); color:var(--muted); padding:3px 9px; font-size:11px; font-weight:700; letter-spacing:.04em; }
+  .conn.live { background:var(--clear-bg); color:var(--clear); }
+  .conn.error { background:var(--gate-bg); color:var(--gate); }
+  main { width:min(1120px,calc(100% - 40px)); margin:0 auto; padding:34px 0 64px; }
+  .eyebrow { display:flex; align-items:center; gap:9px; color:var(--accent); text-transform:uppercase; letter-spacing:.11em; font-size:11px; font-weight:750; }
+  .eyebrow:before { content:""; width:20px; height:2px; background:var(--accent); }
+  .intro { display:grid; grid-template-columns:minmax(0,1fr) minmax(220px,310px); gap:40px; align-items:end; padding:0 0 26px; }
+  h1 { font-size:clamp(30px,4vw,46px); letter-spacing:-.045em; line-height:1.05; margin:12px 0 10px; font-weight:680; }
+  .lede { color:#555b64; max-width:670px; margin:0; font-size:15px; }
+  .demo-flag { border-left:3px solid var(--hold); background:#fffaf0; padding:12px 14px; color:#5c4a26; font-size:12px; }
+  .demo-flag strong { display:block; color:var(--hold); font-size:11px; text-transform:uppercase; letter-spacing:.07em; margin-bottom:3px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; }
+  .section { margin-top:18px; }
+  .section-head { display:flex; justify-content:space-between; align-items:flex-start; gap:20px; padding:18px 20px 14px; }
+  h2 { margin:0; font-size:16px; letter-spacing:-.015em; }
+  .section-kicker { margin:3px 0 0; color:var(--muted); font-size:12px; }
+  .selection-state { text-align:right; min-width:140px; }
+  .selection-state .label { display:block; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; font-size:10px; font-weight:700; }
+  .selection-state strong { display:block; font-size:13px; margin-top:2px; }
+  .selection-state .applied { color:var(--accent); }
+  .profiles { border:0; margin:0; min-inline-size:0; padding:0 20px 18px; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .profile { display:block; position:relative; cursor:pointer; }
+  .profile input { position:absolute; top:14px; right:14px; accent-color:var(--accent); width:17px; height:17px; }
+  .profile-card { display:block; height:100%; min-height:142px; border:1px solid var(--line); border-radius:8px; padding:14px 40px 14px 14px; transition:border-color .16s,background-color .16s,transform .16s; }
+  .profile:hover .profile-card { border-color:#aab8ce; transform:translateY(-1px); }
+  .profile input:checked + .profile-card { border:2px solid var(--accent); padding:13px 39px 13px 13px; background:#f7f9fc; }
+  .profile input:focus-visible + .profile-card { outline:3px solid #6e83a5; outline-offset:2px; }
+  .profile-name { display:block; font-size:15px; font-weight:700; }
+  .profile-level { display:block; color:var(--accent); font:11px var(--mono); margin:3px 0 8px; }
+  .profile-description { color:var(--muted); font-size:12px; line-height:1.45; }
+  .control-row { border-top:1px solid var(--line); padding:13px 20px; display:flex; align-items:center; justify-content:space-between; gap:16px; }
+  .control-hint { color:var(--muted); font-size:12px; }
+  .button-row { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:8px; }
+  .btn { min-height:36px; border:1px solid var(--line); border-radius:6px; background:#fff; color:var(--ink); font-size:12px; font-weight:650; padding:7px 13px; transition:background-color .15s,transform .15s; }
+  .btn:hover:not(:disabled) { background:var(--bg); }
+  .btn:active:not(:disabled) { transform:translateY(1px); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn.primary:hover:not(:disabled) { background:#192d4e; }
+  .btn .busy-dot { display:none; }
+  .btn[aria-busy="true"] .busy-dot { display:inline; }
+  .message { min-height:0; padding:0 20px; color:var(--muted); font-size:12px; }
+  .message:not(:empty) { padding-top:10px; padding-bottom:12px; }
+  .message.error { color:var(--gate); }
+  .message.success { color:var(--clear); }
+  .message.pending { color:var(--accent); }
+  .notice { display:flex; gap:12px; padding:14px 16px; border:1px solid #ead6a8; background:#fffaf0; border-radius:8px; color:#5c4a26; font-size:12px; }
+  .notice-mark { flex:0 0 20px; height:20px; border:1px solid #c89b3c; border-radius:50%; text-align:center; font-weight:800; line-height:18px; color:var(--hold); }
+  .notice strong { color:#57431d; }
+  .safeguards { display:flex; flex-wrap:wrap; gap:7px; margin-top:9px; }
+  .safeguard { border:1px solid #ecdcb7; background:#fffdf8; border-radius:999px; padding:3px 8px; font-size:11px; }
+  .run-head { display:flex; align-items:center; justify-content:space-between; gap:18px; }
+  .run-meta { text-align:right; font-size:11px; color:var(--muted); }
+  .summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:0 20px 16px; }
+  .metric { padding:10px 12px; background:#f8f8f5; border:1px solid var(--line); border-radius:7px; }
+  .metric span { display:block; font-size:10px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
+  .metric strong { display:block; font-size:20px; line-height:1.2; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .metric.changed strong { color:var(--accent); }
+  .zero-note { display:none; margin:0 20px 14px; padding:10px 12px; color:#5c4a26; background:#fffaf0; border-left:3px solid var(--hold); font-size:12px; }
+  .zero-note.show { display:block; }
+  .table-wrap { overflow-x:auto; border-top:1px solid var(--line); }
+  table { border-collapse:collapse; width:100%; min-width:820px; font-size:12px; }
+  th { color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.07em; text-align:left; font-weight:700; background:#fafaf8; }
+  th,td { padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  tbody tr:last-child td { border-bottom:0; }
+  td.amount { white-space:nowrap; text-align:right; font-variant-numeric:tabular-nums; }
+  .case-id { font-family:var(--mono); font-size:11px; white-space:nowrap; }
+  .tier { display:inline-block; padding:2px 7px; border-radius:999px; font-size:10px; font-weight:750; text-transform:uppercase; letter-spacing:.025em; white-space:nowrap; }
+  .tier-clear { color:var(--clear); background:var(--clear-bg); }
+  .tier-hold { color:var(--hold); background:var(--hold-bg); }
+  .tier-human_gate { color:var(--gate); background:var(--gate-bg); }
+  .tier-unknown { color:var(--muted); background:var(--line); }
+  .decision-cell { min-width:124px; }
+  .decision-cell .rule { display:block; font:10px/1.4 var(--mono); color:var(--muted); margin-top:3px; overflow-wrap:anywhere; }
+  .change-label { display:inline-block; font-weight:700; font-size:10px; text-transform:uppercase; letter-spacing:.04em; color:var(--accent); }
+  .change-label.same { color:var(--muted); font-weight:550; }
+  .reason { display:block; color:#555b64; margin-top:4px; max-width:280px; }
+  .empty-run { padding:26px 20px; color:var(--muted); font-size:13px; }
+  .history { padding:14px 20px; border-top:1px solid var(--line); }
+  .history h3 { margin:0 0 8px; font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.07em; }
+  .history-list { display:flex; flex-wrap:wrap; gap:7px; list-style:none; margin:0; padding:0; }
+  .history-list li { border:1px solid var(--line); border-radius:6px; padding:5px 8px; color:var(--muted); font-size:11px; }
+  .limitations { padding:15px 18px; border-left:3px solid #8b929c; }
+  .limitations h2 { font-size:13px; }
+  .limitations p { margin:6px 0 0; color:#555b64; font-size:12px; }
+  .loading { padding:22px 20px; }
+  .skeleton { height:13px; background:linear-gradient(90deg,#efefeb,#f8f8f5,#efefeb); background-size:200% 100%; border-radius:4px; margin:10px 0; animation:shimmer 1.6s ease-in-out infinite; }
+  @keyframes shimmer { to { background-position:-200% 0; } }
+  .sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+  @media(max-width:740px) {
+    main { width:min(100% - 28px,600px); padding-top:24px; }
+    .intro { grid-template-columns:1fr; gap:18px; }
+    .demo-flag { max-width:none; }
+    .profiles { grid-template-columns:1fr; padding-left:14px; padding-right:14px; }
+    .profile-card { min-height:0; }
+    .section-head { padding:15px 14px 12px; }
+    .control-row { align-items:stretch; flex-direction:column; padding:13px 14px; }
+    .button-row { justify-content:flex-start; }
+    .button-row .btn { flex:1 1 auto; }
+    .selection-state { text-align:left; min-width:100px; }
+    .summary { grid-template-columns:repeat(2,minmax(0,1fr)); padding-left:14px; padding-right:14px; }
+    .notice { padding:12px; }
+    .topbar { padding:10px 14px; }
+    .brand-sub { display:none; }
+  }
+  @media(prefers-reduced-motion:reduce) {
+    *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true"></span>
+    <div><p class="brand-name">Sanctions investigator</p><p class="brand-sub">Payment decision workbench</p></div>
+  </div>
+  <div class="top-actions">
+    <span id="connection" class="conn" role="status">CONNECTING</span>
+    <a class="back-link" href="/">← Payment queue</a>
+  </div>
+</header>
+<main>
+  <div class="intro">
+    <div>
+      <div class="eyebrow">Policy what-if · Real cases, nothing saved</div>
+      <h1>Risk appetite</h1>
+      <p class="lede">See how each risk appetite would change the gate's decisions on the real cases already in the queue. Nothing is saved or applied.</p>
+    </div>
+    <aside class="demo-flag"><strong>What-if only</strong>No money moves, no AI calls and no new screening. The live gate setting does not change.</aside>
+  </div>
+
+  <section class="panel" aria-labelledby="profile-heading">
+    <div class="section-head">
+      <div><h2 id="profile-heading">Choose a risk appetite</h2><p class="section-kicker">Selection is saved separately from the profile last applied to the queue.</p></div>
+      <div class="selection-state" aria-live="polite">
+        <span class="label">Selected</span><strong id="selected-label">Loading…</strong>
+        <span class="label" style="margin-top:7px">Last applied</span><strong class="applied" id="applied-label">Not applied</strong>
+      </div>
+    </div>
+    <div style="padding:0 20px 18px">
+      <label for="dataset" style="font-weight:600">Payment dataset</label>
+      <select id="dataset" disabled style="display:block;margin-top:6px;padding:10px;border:1px solid #c9d4e6;border-radius:6px;max-width:100%;font:inherit">
+        <option value="samples16">Original sample cases · 16 payments</option>
+      </select>
+      <p class="section-kicker">The batch runs deterministic screening on 100 payment inputs. Expected labels are used only to score the results.</p>
+    </div>
+    <fieldset id="profile-options" class="profiles" aria-label="Risk appetite profiles" disabled>
+      <legend class="sr-only">Select a risk appetite profile</legend>
+      <div class="loading" style="grid-column:1/-1"><div class="skeleton" style="width:35%"></div><div class="skeleton" style="width:76%"></div></div>
+    </fieldset>
+    <div class="control-row">
+      <span id="selection-hint" class="control-hint">Loading policy profiles…</span>
+      <div class="button-row">
+        <button id="save-button" class="btn" type="button" disabled>Save selection</button>
+        <button id="rerun-button" class="btn primary" type="button" disabled><span class="busy-dot" aria-hidden="true">· </span>Rerun sample payments</button>
+      </div>
+    </div>
+    <div id="action-message" class="message" role="status" aria-live="polite"></div>
+  </section>
+
+  <section class="section notice" aria-label="Rerun consequence and safeguards">
+    <span class="notice-mark" aria-hidden="true">i</span>
+    <div><strong>Before rerunning:</strong> this only compares. The queue, the payments and reviewers' decisions are left exactly as they are.
+      <div class="safeguards" aria-label="Safeguards that do not change">
+        <span class="safeguard">Confirmed matches stay stopped</span>
+        <span class="safeguard">At least 50% sanctioned ownership stays stopped</span>
+        <span class="safeguard">Citation failures stay held</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel section" aria-labelledby="results-heading">
+    <div class="section-head">
+      <div class="run-head"><div><h2 id="results-heading">Latest run</h2><p id="run-subtitle" class="section-kicker">Run results will appear here.</p></div></div>
+      <div id="run-time" class="run-meta"></div>
+    </div>
+    <div id="run-content"><div class="empty-run">Loading saved run results…</div></div>
+  </section>
+
+  <section class="panel section limitations" aria-labelledby="limits-heading">
+    <h2 id="limits-heading">Scope and limitations</h2>
+    <p id="limitations-text">This is a demo simulation using exported sample top-match evidence. Full original candidate sets are unavailable; no live AI calls or official OFAC re-screening occur here. The safeguards listed above are invariant.</p>
+  </section>
+</main>
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { data:null, latest:null, dirty:false, busy:false, refreshTimer:null, version:0 };
+  const tierNames = { clear:"Clear", hold:"Hold", human_gate:"Human gate" };
+  const escText = (value) => String(value ?? "");
+  function setConnection(kind, label) {
+    const node = $("connection");
+    node.className = `conn ${kind}`;
+    node.textContent = label;
+  }
+  function formatDate(value) {
+    if (!value) return "Not recorded";
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? escText(value) : date.toLocaleString();
+  }
+  function money(amount, currency) {
+    const code = currency || "USD";
+    try { return new Intl.NumberFormat("en-US", { style:"currency", currency:code, maximumFractionDigits:2 }).format(Number(amount)); }
+    catch { return `${escText(amount)} ${code}`; }
+  }
+  async function request(url, options) {
+    const response = await fetch(url, { cache:"no-store", ...options });
+    let payload = null;
+    try { payload = await response.json(); } catch { /* an empty response is valid for some failures */ }
+    if (!response.ok) {
+      const detail = payload && payload.detail;
+      throw new Error(typeof detail === "string" ? detail : `Request failed (HTTP ${response.status})`);
+    }
+    return payload;
+  }
+  function message(text, kind) {
+    const node = $("action-message");
+    node.textContent = text || "";
+    node.className = `message ${kind || ""}`;
+  }
+  function addRetry(label, action) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn";
+    button.style.marginLeft = "8px";
+    button.textContent = label;
+    button.addEventListener("click", action, { once:true });
+    $("action-message").append(button);
+  }
+  function selectedProfile() {
+    const checked = document.querySelector('input[name="risk-profile"]:checked');
+    return checked ? checked.value : (state.data && state.data.selected) || "";
+  }
+  function datasetLabel(id) {
+    return (state.data?.datasets || []).find((d) => d.id === id)?.label || id || "Not applied";
+  }
+  function renderDatasets() {
+    $("dataset").replaceChildren(...(state.data.datasets || []).map((dataset) => {
+      const option = document.createElement("option");
+      option.value = dataset.id;
+      option.textContent = `${dataset.label} · ${dataset.count} payments`;
+      return option;
+    }));
+    $("dataset").value = state.data.selected_dataset || "samples16";
+  }
+  function profileLabel(id) {
+    const profile = (state.data?.profiles || []).find((item) => item.id === id);
+    return profile ? profile.label : (id ? id.replaceAll("_", " ") : "Not applied");
+  }
+  function setButtonState() {
+    const loaded = !!state.data;
+    const profile = selectedProfile();
+    $("save-button").disabled = !loaded || state.busy || !state.dirty;
+    $("rerun-button").disabled = !loaded || state.busy || !profile;
+    $("profile-options").disabled = !loaded || state.busy;
+    $("dataset").disabled = !loaded || !!state.busy;
+    $("save-button").setAttribute("aria-busy", String(state.busy && state.busy === "save"));
+    $("rerun-button").setAttribute("aria-busy", String(state.busy && state.busy === "rerun"));
+    $("selection-hint").textContent = state.dirty ? "Unsaved selection. Save it, or rerun to apply it now." : "Saving a selection does not change the queue.";
+  }
+  function renderProfiles() {
+    const holder = $("profile-options");
+    holder.replaceChildren();
+    const profiles = state.data?.profiles || [];
+    if (!profiles.length) {
+      const empty = document.createElement("p");
+      empty.className = "empty-run";
+      empty.textContent = "No risk profiles were returned by the service.";
+      holder.append(empty);
+      holder.disabled = true;
+      return;
+    }
+    profiles.forEach((profile) => {
+      const label = document.createElement("label");
+      label.className = "profile";
+      const radio = document.createElement("input");
+      radio.type = "radio";
+      radio.name = "risk-profile";
+      radio.value = escText(profile.id);
+      radio.checked = profile.id === state.data.selected;
+      radio.setAttribute("aria-label", `${escText(profile.label)} risk appetite`);
+      const card = document.createElement("span");
+      card.className = "profile-card";
+      const name = document.createElement("span");
+      name.className = "profile-name";
+      name.textContent = escText(profile.label);
+      const strictness = document.createElement("span");
+      strictness.className = "profile-level";
+      strictness.textContent = `STRICTNESS ${escText(profile.strictness)}`;
+      const description = document.createElement("span");
+      description.className = "profile-description";
+      description.textContent = escText(profile.description);
+      card.append(name, strictness, description);
+      label.append(radio, card);
+      holder.append(label);
+    });
+    holder.disabled = false;
+    holder.querySelectorAll('input[name="risk-profile"]').forEach((radio) => {
+      radio.addEventListener("change", () => {
+        state.dirty = selectedProfile() !== state.data.selected || $("dataset").value !== state.data.selected_dataset;
+        $("selected-label").textContent = profileLabel(selectedProfile());
+        setButtonState();
+        if (state.dirty) message("Selection changed. Save it or rerun to apply.", "");
+        else message("", "");
+      });
+    });
+  }
+  function tierPill(tier) {
+    const pill = document.createElement("span");
+    pill.className = `tier tier-${["clear","hold","human_gate"].includes(tier) ? tier : "unknown"}`;
+    pill.textContent = tierNames[tier] || escText(tier || "Unknown");
+    return pill;
+  }
+  function addCell(row, content, className) {
+    const cell = document.createElement("td");
+    if (className) cell.className = className;
+    if (content instanceof Node) cell.append(content);
+    else cell.textContent = escText(content);
+    row.append(cell);
+    return cell;
+  }
+  function decisionCell(decision) {
+    const box = document.createElement("div");
+    box.className = "decision-cell";
+    box.append(tierPill(decision?.tier));
+    const rule = document.createElement("span");
+    rule.className = "rule";
+    rule.textContent = escText(decision?.rule || "No rule recorded");
+    box.append(rule);
+    return box;
+  }
+  function renderRun(run) {
+    const root = $("run-content");
+    root.replaceChildren();
+    if (!run) {
+      $("run-subtitle").textContent = "No sample run has been recorded.";
+      $("run-time").textContent = "";
+      const empty = document.createElement("div");
+      empty.className = "empty-run";
+      empty.textContent = "Save a selection, or rerun sample payments to compare decisions against the bundled original automatic decisions.";
+      root.append(empty);
+      return;
+    }
+    $("run-subtitle").textContent = `${escText(run.label || profileLabel(run.profile))} appetite · ${escText(run.results?.length ?? "—")} payments · ${run.dataset === "batch100" ? "100-payment batch" : "original samples"}`;
+    $("run-time").textContent = `Run ${escText(run.run_id || "—")} · ${formatDate(run.ran_at)}`;
+    const counts = run.counts || {};
+    const summary = document.createElement("div");
+    summary.className = "summary";
+    [["Clear",counts.clear],["Hold",counts.hold],["Human gate",counts.human_gate],["Changed",run.changed_count]].forEach(([label,value], index) => {
+      const metric = document.createElement("div");
+      metric.className = `metric ${index === 3 ? "changed" : ""}`;
+      const title = document.createElement("span");
+      title.textContent = label;
+      const number = document.createElement("strong");
+      number.textContent = value == null ? "—" : String(value);
+      metric.append(title, number);
+      summary.append(metric);
+    });
+    root.append(summary);
+    if (run.source) {
+      const source = document.createElement("p");
+      source.style.cssText = "padding:0 20px;font-size:12px;color:#555b64";
+      source.textContent = `${run.source.source} · downloaded ${formatDate(run.source.source_checked_at)} · ${run.source.entry_count} entries · SHA-256 ${run.source.content_sha256.slice(0, 16)}…`;
+      root.append(source);
+    }
+    if (run.profile_comparison?.length) {
+      const comparisonWrap = document.createElement("div");
+      comparisonWrap.className = "table-wrap";
+      const comparison = document.createElement("table");
+      const head = document.createElement("tr");
+      ["Risk appetite", "Clear", "Hold", "Human review", ...(run.dataset === "batch100" ? ["Expected tiers matched", "Unsafe clears vs labels", "Extra holds vs labels"] : [])].forEach((title) => {
+        const th = document.createElement("th"); th.textContent = title; th.scope = "col"; head.append(th);
+      });
+      const thead = document.createElement("thead"); thead.append(head); comparison.append(thead);
+      const tbody = document.createElement("tbody");
+      for (const profile of run.profile_comparison) {
+        const row = document.createElement("tr");
+        [profile.label, profile.counts.clear, profile.counts.hold, profile.counts.human_gate,
+          ...(run.dataset === "batch100" ? [`${profile.expected_matches}/${run.sample_count}`, profile.unsafe_clearances, profile.unnecessary_holds] : [])]
+          .forEach((value) => addCell(row, value));
+        tbody.append(row);
+      }
+      comparison.append(tbody); comparisonWrap.append(comparison); root.append(comparisonWrap);
+    }
+    const changedCount = Number(run.changed_count);
+    if (Number.isFinite(changedCount) && changedCount === 0) {
+      const note = document.createElement("p");
+      note.className = "zero-note show";
+      note.textContent = run.dataset === "batch100" ? "No decisions differ from the Balanced baseline on this snapshot. Compare the three profiles below." : "No sample decisions changed under this profile. Identical outcomes are possible; risk appetite is not guaranteed to alter every, or any, result.";
+      root.append(note);
+    }
+    const results = Array.isArray(run.results) ? run.results : [];
+    if (!results.length) {
+      const empty = document.createElement("div");
+      empty.className = "empty-run";
+      empty.textContent = "This run did not return any case results.";
+      root.append(empty);
+      if (run.limitations) $("limitations-text").textContent = escText(run.limitations);
+      return;
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "table-wrap";
+    const table = document.createElement("table");
+    const caption = document.createElement("caption");
+    caption.className = "sr-only";
+    caption.textContent = "All sample payment results, comparing original automatic decisions with this simulation";
+    const thead = document.createElement("thead");
+    const header = document.createElement("tr");
+    ["Case","Recipient","Amount",run.dataset === "batch100" ? "Balanced baseline" : "Original automatic","Simulated","Comparison and reason"].forEach((title) => {
+      const th = document.createElement("th");
+      th.scope = "col";
+      th.textContent = title;
+      header.append(th);
+    });
+    thead.append(header);
+    const tbody = document.createElement("tbody");
+    results.forEach((item) => {
+      const row = document.createElement("tr");
+      addCell(row, item.case_id || "—", "case-id");
+      addCell(row, item.recipient || "—");
+      addCell(row, money(item.amount, item.currency), "amount");
+      addCell(row, decisionCell(item.before || {}));
+      addCell(row, decisionCell(item.after || {}));
+      const comparison = document.createElement("td");
+      const stateLabel = document.createElement("span");
+      stateLabel.className = `change-label ${item.changed ? "" : "same"}`;
+      stateLabel.textContent = item.changed ? "Changed" : "Unchanged";
+      comparison.append(stateLabel);
+      if (item.expected) {
+        const expected = document.createElement("p");
+        expected.className = "rule";
+        expected.textContent = `Fixture expected: ${tierNames[item.expected.tier] || item.expected.tier} · ${item.expected.tier === item.after.tier ? "tier matched" : "tier differs"}`;
+        comparison.append(expected);
+      }
+      const reason = document.createElement("span");
+      reason.className = "reason";
+      reason.textContent = escText(item.after?.explanation || "No explanation was provided for this sample decision.");
+      comparison.append(reason);
+      row.append(comparison);
+      tbody.append(row);
+    });
+    table.append(caption, thead, tbody);
+    wrap.append(table);
+    root.append(wrap);
+    const runLimits = document.createElement("p");
+    runLimits.className = "section-kicker";
+    runLimits.style.padding = "0 20px 14px";
+    runLimits.textContent = escText(run.limitations || "");
+    if (runLimits.textContent) root.append(runLimits);
+    if (run.limitations) $("limitations-text").textContent = escText(run.limitations);
+  }
+  function renderHistory(history) {
+    const old = document.querySelector(".history");
+    if (old) old.remove();
+    if (!Array.isArray(history) || !history.length) return;
+    const section = document.createElement("section");
+    section.className = "history";
+    const title = document.createElement("h3");
+    title.textContent = "Recent simulation history";
+    const list = document.createElement("ul");
+    list.className = "history-list";
+    history.forEach((run) => {
+      const item = document.createElement("li");
+      item.textContent = `${formatDate(run.ran_at)} · ${escText(run.label || profileLabel(run.profile))} · ${escText(run.changed_count ?? "—")} changed`;
+      list.append(item);
+    });
+    section.append(title, list);
+    $("run-content").append(section);
+  }
+  function render(data, latest) {
+    state.data = data;
+    state.latest = latest || data.last_run || null;
+    if (!state.dirty) {
+      renderDatasets();
+      renderProfiles();
+      $("selected-label").textContent = profileLabel(data.selected);
+    } else {
+      // Keep the in-progress radio choice while allowing applied/run state to refresh.
+      $("applied-label").textContent = data.applied ? profileLabel(data.applied) : "Not applied";
+    }
+    $("applied-label").textContent = data.applied ? `${profileLabel(data.applied)} · ${datasetLabel(data.applied_dataset)}` : "Not applied";
+    if (typeof data.limitations === "string" && data.limitations.trim()) $("limitations-text").textContent = data.limitations;
+    renderRun(state.latest);
+    renderHistory(data.history);
+    setConnection("live", data.mode === "demo" ? "DEMO · CONNECTED" : "CONNECTED");
+    setButtonState();
+  }
+  async function load(initial) {
+    if (state.busy) return;
+    const version = state.version;
+    try {
+      const data = await request("/api/risk");
+      if (state.busy || state.version !== version) return;
+      render(data, data.last_run || null);
+      if (initial) message("", "");
+    } catch (error) {
+      setConnection("error", "API UNAVAILABLE");
+      if (initial) {
+        $("profile-options").disabled = true;
+        $("selected-label").textContent = "Unavailable";
+        $("run-content").textContent = "Risk settings could not be loaded. Check the service and retry.";
+      }
+      message(`Could not refresh risk settings: ${error.message}`, "error");
+      if (initial) addRetry("Retry loading", () => load(true));
+    }
+  }
+  async function saveSelection() {
+    const profile = selectedProfile();
+    const dataset = $("dataset").value;
+    if (!profile || state.busy) return;
+    state.busy = "save";
+    state.version += 1;
+    setButtonState();
+    message("Saving selected profile…", "pending");
+    try {
+      const updated = await request("/api/risk", {
+        method:"PUT", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ profile, dataset })
+      });
+      state.dirty = false;
+      state.data = { ...state.data, ...(updated || {}), selected: profile };
+      renderProfiles();
+      $("selected-label").textContent = profileLabel(profile);
+      $("applied-label").textContent = state.data.applied ? `${profileLabel(state.data.applied)} · ${datasetLabel(state.data.applied_dataset)}` : "Not applied";
+      message("Selection saved. The shared queue has not changed.", "success");
+    } catch (error) {
+      message(`Selection was not saved: ${error.message}`, "error");
+      addRetry("Retry save", saveSelection);
+    } finally {
+      state.busy = false;
+      setButtonState();
+    }
+  }
+  async function rerun() {
+    const profile = selectedProfile();
+    const dataset = $("dataset").value;
+    if (!profile || state.busy) return;
+    const label = profileLabel(profile);
+    const confirmed = window.confirm(`Run ${datasetLabel(dataset)} with ${label} risk appetite?\n\nThis is a what-if. Each real case is passed through the gate again at this setting and the differences are listed. Nothing is saved: no payment, case or live setting changes.`);
+    if (!confirmed) return;
+    state.busy = "rerun";
+    state.version += 1;
+    setButtonState();
+    message(dataset === "batch100" ? "Replaying the processed batch payments and comparing all three profiles…" : "Applying profile and replaying sample rules…", "pending");
+    try {
+      const run = await request("/api/risk/rerun", {
+        method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ profile, dataset })
+      });
+      state.dirty = false;
+      state.latest = run;
+      if (state.data) {
+        state.data.selected = profile;
+        state.data.applied = profile;
+        state.data.selected_dataset = state.data.applied_dataset = dataset;
+        state.data.sample_count = run.sample_count;
+        state.data.history = [run, ...(state.data.history || []).filter((previous) => previous.run_id !== run.run_id)].slice(0, 20);
+        state.data.last_run = run;
+      }
+      renderProfiles();
+      $("selected-label").textContent = profileLabel(profile);
+      $("applied-label").textContent = `${profileLabel(profile)} · ${datasetLabel(dataset)}`;
+      renderRun(run);
+      renderHistory(state.data?.history);
+      message("What-if complete. The queue is unchanged.", "success");
+      // Queue changes are shared; a brief link-level prompt makes the destination explicit.
+      const hint = document.createElement("span");
+      hint.textContent = " ";
+      $("action-message").append(hint);
+      const link = document.createElement("a");
+      link.href = "/";
+      link.textContent = "Inspect applied results in the payment queue";
+      $("action-message").append(link);
+    } catch (error) {
+      message(`Simulation did not complete: ${error.message}`, "error");
+      addRetry("Retry simulation", rerun);
+    } finally {
+      state.busy = false;
+      setButtonState();
+    }
+  }
+  $("save-button").addEventListener("click", saveSelection);
+  $("dataset").addEventListener("change", () => {
+    state.dirty = selectedProfile() !== state.data?.selected || $("dataset").value !== state.data?.selected_dataset;
+    setButtonState();
+  });
+  $("rerun-button").addEventListener("click", rerun);
+  $("profile-options").addEventListener("change", () => {
+    // Handled per-radio after profiles load; this keeps the fieldset change accessible.
+    if (state.data) setButtonState();
+  });
+  $("limitations-text").textContent = "What-if replay of saved gate facts. Nothing is written.";
+  load(true);
+  // Keep other reviewers' applied state fresh without losing unsaved edits.
+  state.refreshTimer = window.setInterval(() => {
+    if (!document.hidden) load(false);
+  }, 5000);
+  window.addEventListener("focus", () => load(false));
+})();
+</script>
+</body>
+</html>
