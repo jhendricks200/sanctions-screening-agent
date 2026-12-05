@@ -33,10 +33,14 @@ def allowed(c):
         return []
     r = c["gate"]["rule"]
     if r in GATED:
-        return ["block", "file_report", "dispute_match"]
-    if r in UNCERTAIN:
-        return ["release", "block", "file_report"]
-    return ["release", "block", "escalate"]
+        actions = ["block", "file_report", "dispute_match"]
+    elif r in UNCERTAIN:
+        actions = ["release", "block", "file_report"]
+    else:
+        actions = ["release", "block", "escalate"]
+    if (c.get("drafts") or {}).get("document_request"):
+        actions.append("send_request")  # emails the draft in main.py; recorded only here
+    return actions
 
 
 def visible():
@@ -105,6 +109,13 @@ class H(BaseHTTPRequestHandler):
             return self.send(403, {"detail": f"{action} is not allowed when the rule is {c['gate']['rule']}"})
         if action in {"release", "dispute_match"} and not note:
             return self.send(422, {"detail": f"{action} needs a note"})
+        if action == "send_request":  # no email in the mock; record it like main.py does
+            rec = {"to": "customer@example.com", "by": by, "at": now(), "note": note, "email_id": "mock"}
+            c.setdefault("requests_sent", []).append(rec)
+            AUDIT.append({"ts": now(), "case_id": c["case_id"], "actor": f"human:{by}", "event": "send_request",
+                          "detail": {"to": rec["to"], "note": note, "payment_status": "held"}})
+            c["allowed_actions"] = allowed(c)
+            return self.send(200, c)
         c["payment"]["status"] = PAYMENT_STATUS.get(action, "held")
         c["human"] = {"action": action, "by": by, "at": now(), "note": note}
         c["status"] = CASE_STATUS[action]

@@ -274,7 +274,7 @@
   const NAME_POSSIBLE = 75, ENTITY_STRONG = 95;   // display only; the gate's own thresholds decide
   const CONFIRMED_RULES = ["strong_identity_match", "sanctioned_ownership_50"];
   const NOTE_REQUIRED = new Set(["release", "dispute_match"]);
-  const ACTION_LABEL = { release: "Release payment", block: "Block payment", file_report: "File report", escalate: "Escalate", dispute_match: "Dispute match" };
+  const ACTION_LABEL = { release: "Release payment", block: "Block payment", file_report: "File report", escalate: "Escalate", dispute_match: "Dispute match", send_request: "Send request" };
   const ACTION_CLASS = { release: "go", block: "danger", file_report: "primary", escalate: "", dispute_match: "" };
   const ACTION_PAST = { release: "Released", block: "Blocked", file_report: "Report filed", escalate: "Escalated", dispute_match: "Disputed" };
   const didBy = (h) => `${ACTION_PAST[h.action] || h.action} by ${h.by}`;
@@ -567,8 +567,9 @@
       c.timings?.decided_at ? `<span class="chip">Decided in <b>${esc(seconds(c.timings.received_at, c.timings.decided_at))}</b></span>` : "",
     ].join("");
 
-    const decided = h ? `<div class="decided">${esc(didBy(h))} · ${esc(clock(h.at))}${h.note ? ` · “${esc(h.note)}”` : ""}
-        ${c.needs_second_reviewer ? `<div class="second-reviewer">Needs a second reviewer</div>` : ""}</div>` : "";
+    const sent = (c.requests_sent || []).map((r) => `<div>Request sent to ${esc(r.to)} by ${esc(r.by)} · ${esc(clock(r.at))}</div>`).join("");
+    const decided = (h || sent) ? `<div class="decided">${h ? `${esc(didBy(h))} · ${esc(clock(h.at))}${h.note ? ` · “${esc(h.note)}”` : ""}` : ""}
+        ${c.needs_second_reviewer ? `<div class="second-reviewer">Needs a second reviewer</div>` : ""}${sent}</div>` : "";
     const buttons = allowed.length ? `<div class="decide-row">
         <input id="human-note" class="note" type="text" placeholder="Note (needed to release or dispute)">
         ${allowed.map((a) => `<button class="${ACTION_CLASS[a] ?? ""}" data-action="${esc(a)}">${esc(ACTION_LABEL[a] || a)}</button>`).join("")}
