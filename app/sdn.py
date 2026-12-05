@@ -1,6 +1,7 @@
 """Parse the OFAC files, load them into Mongo, and hold the in-memory name index."""
 import csv
 import re
+import tempfile
 from pathlib import Path
 
 from app import config
@@ -135,11 +136,63 @@ def render_entry(e: dict) -> str:
     return "\n".join(lines)
 
 
+def _archil_disk(create: bool = False):
+    import archil
+
+    archil.configure(api_key=config.ARCHIL_API_KEY, region=config.ARCHIL_REGION, timeout=30.0)
+    disks = archil.list_disks(name=config.ARCHIL_DISK)
+    if disks:
+        return disks[0]
+    if not create:
+        raise LookupError(f"no Archil disk named {config.ARCHIL_DISK}")
+    return archil.create_disk(name=config.ARCHIL_DISK).disk
+
+
+def upload() -> list[str]:
+    """Store sdn.csv, alt.csv and everything in Data/ on the Archil disk."""
+    disk = _archil_disk(create=True)
+    files = {"sdn.csv": config.SDN_CSV, "alt.csv": config.ALT_CSV}
+    files.update({f"Data/{p.name}": p for p in sorted(config.DATA_DIR.iterdir())
+                  if p.is_file() and not p.name.startswith(".")})
+    for key, path in files.items():
+        disk.put_object(key, path.read_bytes())
+    return list(files)
+
+
+def fetch_from_archil(dest: Path) -> tuple[Path, Path]:
+    """Download the two OFAC files from the Archil disk into dest."""
+    disk = _archil_disk()
+    paths = []
+    for key in ("sdn.csv", "alt.csv"):
+        data = disk.get_object(key)
+        if not data:
+            raise ValueError(f"{key} is empty on the Archil disk")
+        (dest / key).write_bytes(data)
+        paths.append(dest / key)
+    return paths[0], paths[1]
+
+
+def parse_source() -> tuple[list[dict], int, str]:
+    """Parse the OFAC files from the Archil disk. After two failures, use the local files."""
+    if config.ARCHIL_API_KEY:
+        for attempt in (1, 2):
+            try:
+                with tempfile.TemporaryDirectory() as tmp:
+                    entries, alias_rows = parse_files(*fetch_from_archil(Path(tmp)))
+                if not entries:
+                    raise ValueError("no rows parsed")
+                return entries, alias_rows, f"archil:{config.ARCHIL_DISK}"
+            except Exception as exc:
+                print(f"Archil load failed (attempt {attempt} of 2): {type(exc).__name__}", flush=True)
+    entries, alias_rows = parse_files()
+    return entries, alias_rows, "local files"
+
+
 def load() -> dict:
     """Parse the CSVs, replace sdn_entries in Mongo, rebuild the index, return counts."""
     from app import db
 
-    entries, alias_rows = parse_files()
+    entries, alias_rows, source = parse_source()
     coll = db.sdn_entries()
     coll.delete_many({})
     coll.insert_many(entries)
@@ -149,6 +202,7 @@ def load() -> dict:
     build_index(entries)
     individuals = [e for e in entries if e["type"] == "individual"]
     return {
+        "source": source,
         "rows": len(entries),
         "individuals": len(individuals),
         "individuals_with_dob": sum(1 for e in individuals if e["dobs"]),
@@ -170,5 +224,10 @@ def ensure_index() -> None:
 
 
 if __name__ == "__main__":
-    for key, value in load().items():
-        print(f"{key}: {value}")
+    import sys
+
+    if sys.argv[1:] == ["upload"]:
+        print(f"stored on Archil disk {config.ARCHIL_DISK}:", ", ".join(upload()))
+    else:
+        for key, value in load().items():
+            print(f"{key}: {value}")

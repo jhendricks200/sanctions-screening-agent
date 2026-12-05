@@ -18,7 +18,11 @@ TRIGGER_MODE = os.getenv("TRIGGER_MODE", "change_stream")  # change_stream | pol
 NAME_STRONG = int(os.getenv("NAME_STRONG", "90"))
 NAME_POSSIBLE = int(os.getenv("NAME_POSSIBLE", "75"))
 ENTITY_STRONG = int(os.getenv("ENTITY_STRONG", "95"))
+ARCHIL_API_KEY = os.getenv("ARCHIL_API_KEY", "")
+ARCHIL_REGION = os.getenv("ARCHIL_REGION", "aws-us-east-1")
+ARCHIL_DISK = os.getenv("ARCHIL_DISK", "sanctions-data")  # disk name; holds sdn.csv, alt.csv and Data/
 
 SDN_CSV = ROOT / "sdn.csv"
 ALT_CSV = ROOT / "alt.csv"
+DATA_DIR = ROOT / "Data"
 CACHE_DIR = ROOT / "cache"
