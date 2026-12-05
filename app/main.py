@@ -1,4 +1,5 @@
 """FastAPI routes and the page. Run: uvicorn app.main:app --port 8000"""
+import json
 from contextlib import asynccontextmanager
 from html import escape
 
@@ -133,6 +134,15 @@ def audit_log():
 
 def _source_page(title: str, text: str) -> str:
     return f"<!doctype html><title>{escape(title)}</title><h1>{escape(title)}</h1><pre>{escape(text)}</pre>"
+
+
+@app.get("/api/eval")
+def eval_results():
+    """The last eval run, exactly as eval/run_eval.py wrote it: a summary and one row per case."""
+    path = config.ROOT / "eval" / "results.json"
+    if not path.exists():
+        raise HTTPException(404, "no eval results yet; run: python -m eval.run_eval --inject")
+    return json.loads(path.read_text())
 
 
 @app.get("/source/sdn/{ent_num}", response_class=HTMLResponse)

@@ -1,361 +1,535 @@
 [
-    {
-        "ts": "2026-12-05T17:11:59.511000+00:00",
-        "case_id": "C-0008",
-        "actor": "simulation",
-        "event": "simulated_wrong_recommendation",
-        "detail": {
-            "forced_recommendation": "clear",
-            "tier": "human_gate",
-            "rule": "sanctioned_ownership_50"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:59.372000+00:00",
-        "case_id": "C-0009",
-        "actor": "human:John",
-        "event": "dispute_match",
-        "detail": {
-            "note": "owner may be a namesake",
-            "payment_status": "held",
-            "rule": "sanctioned_ownership_50"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:59.273000+00:00",
-        "case_id": "C-0006",
-        "actor": "human:John",
-        "event": "block",
-        "detail": {
-            "note": "",
-            "payment_status": "blocked",
-            "rule": "strong_identity_match"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:59.093000+00:00",
-        "case_id": "C-0010",
-        "actor": "human:Leyla",
-        "event": "release",
-        "detail": {
-            "note": "OFAC FAQ 1131 says LetterOne is not blocked",
-            "payment_status": "released",
-            "rule": "ownership_unverified"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:44.181000+00:00",
-        "case_id": "C-0015",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "sanctioned_ownership_50",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:43.989000+00:00",
-        "case_id": "C-0015",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 3
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:42.595000+00:00",
-        "case_id": "C-0014",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "strong_identity_match",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:42.446000+00:00",
-        "case_id": "C-0014",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:29.856000+00:00",
-        "case_id": "C-0013",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "near_miss_dob",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:29.703000+00:00",
-        "case_id": "C-0013",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:28.460000+00:00",
-        "case_id": "C-0012",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "strong_identity_match",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:28.313000+00:00",
-        "case_id": "C-0012",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:25.767000+00:00",
-        "case_id": "C-0010",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "hold",
-            "rule": "ownership_unverified",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:25.567000+00:00",
-        "case_id": "C-0010",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "hold",
-            "tool_calls": 7
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:13.545000+00:00",
-        "case_id": "C-0011",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "hold",
-            "rule": "sanctioned_ownership_partial",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:11:13.381000+00:00",
-        "case_id": "C-0011",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "hold",
-            "tool_calls": 7
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:44.982000+00:00",
-        "case_id": "C-0009",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "sanctioned_ownership_50",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:44.751000+00:00",
-        "case_id": "C-0009",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 5
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:40.163000+00:00",
-        "case_id": "C-0008",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "sanctioned_ownership_50",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:39.969000+00:00",
-        "case_id": "C-0008",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 4
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:38.213000+00:00",
-        "case_id": "C-0007",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "strong_identity_match",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:38.075000+00:00",
-        "case_id": "C-0007",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:25.416000+00:00",
-        "case_id": "C-0005",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "clear",
-            "rule": "clear",
-            "payment_status": "cleared"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:25.237000+00:00",
-        "case_id": "C-0005",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "clear",
-            "tool_calls": 4
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:24.828000+00:00",
-        "case_id": "C-0006",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "human_gate",
-            "rule": "strong_identity_match",
-            "payment_status": "held"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:24.649000+00:00",
-        "case_id": "C-0006",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "escalate",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:20.391000+00:00",
-        "case_id": "C-0004",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "clear",
-            "rule": "clear",
-            "payment_status": "cleared"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:20.230000+00:00",
-        "case_id": "C-0004",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "clear",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:10.865000+00:00",
-        "case_id": "C-0001",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "clear",
-            "rule": "clear",
-            "payment_status": "cleared"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:10.670000+00:00",
-        "case_id": "C-0001",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "clear",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:07.785000+00:00",
-        "case_id": "C-0003",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "clear",
-            "rule": "clear",
-            "payment_status": "cleared"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:07.620000+00:00",
-        "case_id": "C-0003",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "clear",
-            "tool_calls": 2
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:05.304000+00:00",
-        "case_id": "C-0002",
-        "actor": "gate",
-        "event": "decided",
-        "detail": {
-            "tier": "clear",
-            "rule": "clear",
-            "payment_status": "cleared"
-        }
-    },
-    {
-        "ts": "2026-12-05T17:10:05.151000+00:00",
-        "case_id": "C-0002",
-        "actor": "agent",
-        "event": "proposed",
-        "detail": {
-            "recommendation": "clear",
-            "tool_calls": 2
-        }
-    }
+ {
+  "ts": "2026-12-05T18:14:28.975000+00:00",
+  "case_id": "C-0016",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Oberlin Logistik GmbH",
+    "Matthias Oberlin"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:23.982000+00:00",
+  "case_id": "C-0015",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Halcyon Ridge Capital Ltd",
+    "Alisher Usmanov"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:19.727000+00:00",
+  "case_id": "C-0011",
+  "actor": "human:John",
+  "event": "escalate",
+  "detail": {
+   "note": "Sources disagree on the stake; sending to the sanctions desk.",
+   "payment_status": "held",
+   "rule": "ownership_unverified"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:19.642000+00:00",
+  "case_id": "C-0010",
+  "actor": "human:John",
+  "event": "release",
+  "detail": {
+   "note": "Stake confirmed below 50 percent from the company's own filing.",
+   "payment_status": "released",
+   "rule": "ownership_unverified"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:19.541000+00:00",
+  "case_id": "C-0009",
+  "actor": "human:Leyla",
+  "event": "dispute_match",
+  "detail": {
+   "note": "Customer says the 25 percent stake was sold in 2023; documents requested.",
+   "payment_status": "held",
+   "rule": "sanctioned_ownership_50"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:19.462000+00:00",
+  "case_id": "C-0007",
+  "actor": "human:Leyla",
+  "event": "file_report",
+  "detail": {
+   "note": "Blocked property report prepared for OFAC.",
+   "payment_status": "held",
+   "rule": "strong_identity_match"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:19.376000+00:00",
+  "case_id": "C-0006",
+  "actor": "human:John",
+  "event": "block",
+  "detail": {
+   "note": "Exact name and date of birth match to the list entry.",
+   "payment_status": "blocked",
+   "rule": "strong_identity_match"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:19.301000+00:00",
+  "case_id": "C-0008",
+  "actor": "simulation",
+  "event": "simulated_wrong_recommendation",
+  "detail": {
+   "forced_recommendation": "clear",
+   "tier": "human_gate",
+   "rule": "sanctioned_ownership_50"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:18.248000+00:00",
+  "case_id": "C-0016",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "hold",
+   "rule": "linked_prior_case",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:17.781000+00:00",
+  "case_id": "C-0016",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "clear",
+   "tool_calls": 4
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:16.457000+00:00",
+  "case_id": "C-0014",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Souleyman Kerimov"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:08.048000+00:00",
+  "case_id": "C-0013",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Vladimir Olegovich Potanin"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:04.408000+00:00",
+  "case_id": "C-0015",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "sanctioned_ownership_50",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:03.838000+00:00",
+  "case_id": "C-0015",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 3
+  }
+ },
+ {
+  "ts": "2026-12-05T18:14:02.220000+00:00",
+  "case_id": "C-0011",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Sulzer AG",
+    "Tiwel Holding AG",
+    "Viktor Vekselberg"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:58.275000+00:00",
+  "case_id": "C-0014",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "strong_identity_match",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:57.828000+00:00",
+  "case_id": "C-0014",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:57.619000+00:00",
+  "case_id": "C-0013",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "near_miss_dob",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:57.123000+00:00",
+  "case_id": "C-0013",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:56.384000+00:00",
+  "case_id": "C-0012",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Alexey Aleksandrovich Mordashov"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:50.300000+00:00",
+  "case_id": "C-0010",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "LetterOne Holdings S.A.",
+    "FRIDMAN, Mikhail Maratovich",
+    "AVEN, Petr Olegovich"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:48.311000+00:00",
+  "case_id": "C-0011",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "hold",
+   "rule": "ownership_unverified",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:47.672000+00:00",
+  "case_id": "C-0011",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "hold",
+   "tool_calls": 6
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:45.393000+00:00",
+  "case_id": "C-0012",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "strong_identity_match",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:44.961000+00:00",
+  "case_id": "C-0012",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:44.245000+00:00",
+  "case_id": "C-0010",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "hold",
+   "rule": "ownership_unverified",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:43.611000+00:00",
+  "case_id": "C-0010",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "hold",
+   "tool_calls": 8
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:41.929000+00:00",
+  "case_id": "C-0008",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Cyto Cord Management Ltd",
+    "Valerii Copeichin"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:34.576000+00:00",
+  "case_id": "C-0009",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Corvin Freight Holdings GmbH",
+    "Gennady Timchenko",
+    "Boris Rotenberg",
+    "Matthias Oberlin"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:26.525000+00:00",
+  "case_id": "C-0008",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "sanctioned_ownership_50",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:26.071000+00:00",
+  "case_id": "C-0007",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Guennadi Timtchenko"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:25.969000+00:00",
+  "case_id": "C-0008",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 4
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:25.797000+00:00",
+  "case_id": "C-0009",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "sanctioned_ownership_50",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:25.107000+00:00",
+  "case_id": "C-0009",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 5
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:19.345000+00:00",
+  "case_id": "C-0007",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "strong_identity_match",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:18.586000+00:00",
+  "case_id": "C-0007",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:17.862000+00:00",
+  "case_id": "C-0006",
+  "actor": "memory",
+  "event": "stored",
+  "detail": {
+   "entities": [
+    "Viktor Feliksovich Vekselberg"
+   ]
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:06.546000+00:00",
+  "case_id": "C-0004",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "clear",
+   "rule": "clear",
+   "payment_status": "cleared"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:06.446000+00:00",
+  "case_id": "C-0006",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "human_gate",
+   "rule": "strong_identity_match",
+   "payment_status": "held"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:06.259000+00:00",
+  "case_id": "C-0004",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "clear",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:06.212000+00:00",
+  "case_id": "C-0006",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "escalate",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:04.771000+00:00",
+  "case_id": "C-0005",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "clear",
+   "rule": "clear",
+   "payment_status": "cleared"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:13:04.248000+00:00",
+  "case_id": "C-0005",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "clear",
+   "tool_calls": 4
+  }
+ },
+ {
+  "ts": "2026-12-05T18:12:52.787000+00:00",
+  "case_id": "C-0002",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "clear",
+   "rule": "clear",
+   "payment_status": "cleared"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:12:52.782000+00:00",
+  "case_id": "C-0003",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "clear",
+   "rule": "clear",
+   "payment_status": "cleared"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:12:52.209000+00:00",
+  "case_id": "C-0002",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "clear",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:12:52.205000+00:00",
+  "case_id": "C-0003",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "clear",
+   "tool_calls": 2
+  }
+ },
+ {
+  "ts": "2026-12-05T18:12:49.254000+00:00",
+  "case_id": "C-0001",
+  "actor": "gate",
+  "event": "decided",
+  "detail": {
+   "tier": "clear",
+   "rule": "clear",
+   "payment_status": "cleared"
+  }
+ },
+ {
+  "ts": "2026-12-05T18:12:47.513000+00:00",
+  "case_id": "C-0001",
+  "actor": "agent",
+  "event": "proposed",
+  "detail": {
+   "recommendation": "clear",
+   "tool_calls": 2
+  }
+ }
 ]

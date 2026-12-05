@@ -1,8 +1,10 @@
 """Load parties and reset collections. Run: python -m seed.seed"""
 import json
+import subprocess
+import sys
 from pathlib import Path
 
-from app import config, db
+from app import config, db, memory
 
 CASES_FILE = Path(__file__).parent / "cases.json"
 
@@ -22,6 +24,12 @@ def main() -> None:
         if case.get("web_seed"):  # a planted search result, such as the C15 press release
             (config.CACHE_DIR / f"seed-{case['id']}.json").write_text(
                 json.dumps({"seeded": True, **case["web_seed"]}, indent=1))
+    if memory.enabled():
+        # The case memory holds earlier runs' cases, which would link to payments not yet sent.
+        # Wiped in its own process, so this one never holds the memory's files open.
+        wiped = subprocess.run([sys.executable, "-m", "app.memory", "reset"], cwd=config.ROOT,
+                               capture_output=True, timeout=180).returncode == 0
+        print("case memory wiped" if wiped else "case memory NOT wiped: old cases may still link")
     print(f"parties: {db.parties().count_documents({})}, payments, cases and audit reset")
 
 
