@@ -503,7 +503,10 @@
 
   (function () {
     var back = document.getElementById("back");
-    if (document.referrer && /^https?:/.test(document.referrer)) { back.href = document.referrer.split("#")[0]; back.hidden = false; }
+    var h = location.hostname, local = h === "localhost" || h === "127.0.0.1";
+    var ref = document.referrer && /^https?:/.test(document.referrer) ? new URL(document.referrer).origin + "/" : "";
+    back.href = ref && ref.indexOf(":8001") < 0 ? ref : (local ? location.protocol + "//" + h + ":8000/" : location.href.replace("8001--", "8000--").split("?")[0].split("#")[0]);
+    back.hidden = false;
   })();
   var resultsEl = document.getElementById("results");
   function search(q) {
