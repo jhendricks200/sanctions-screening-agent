@@ -394,6 +394,18 @@
    "label": {
     "tier": "human_gate",
     "rule": "sanctioned_ownership_50"
+   },
+   "web_seed": {
+    "match": "halcyon ridge",
+    "query": "Halcyon Ridge Capital Ltd ownership",
+    "results": [
+     {
+      "url": "https://halcyonridgecapital.example/press/statement-on-ownership",
+      "title": "Halcyon Ridge Capital: statement on ownership (company press release)",
+      "text": "Halcyon Ridge Capital Ltd today confirmed that Mr Alisher Usmanov no longer has any involvement with the company. The firm continues to operate normally and remains fully committed to its clients and partners.",
+      "page_age": null
+     }
+    ]
    }
   }
  ]

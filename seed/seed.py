@@ -2,7 +2,7 @@
 import json
 from pathlib import Path
 
-from app import db
+from app import config, db
 
 CASES_FILE = Path(__file__).parent / "cases.json"
 
@@ -17,6 +17,11 @@ def main() -> None:
         coll.delete_many({})
     db.parties().insert_many([data["sender"], *[c["recipient"] for c in data["cases"]]])
     db.ensure_indexes()
+    config.CACHE_DIR.mkdir(exist_ok=True)
+    for case in data["cases"]:
+        if case.get("web_seed"):  # a planted search result, such as the C15 press release
+            (config.CACHE_DIR / f"seed-{case['id']}.json").write_text(
+                json.dumps({"seeded": True, **case["web_seed"]}, indent=1))
     print(f"parties: {db.parties().count_documents({})}, payments, cases and audit reset")
 
 
