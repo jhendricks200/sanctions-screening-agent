@@ -18,6 +18,7 @@ TRIGGER_MODE = os.getenv("TRIGGER_MODE", "change_stream")  # change_stream | pol
 NAME_STRONG = int(os.getenv("NAME_STRONG", "90"))
 NAME_POSSIBLE = int(os.getenv("NAME_POSSIBLE", "75"))
 ENTITY_STRONG = int(os.getenv("ENTITY_STRONG", "95"))
+SCREEN_BACKEND = os.getenv("SCREEN_BACKEND", "atlas")  # atlas | memory: where fuzzy name candidates come from
 CASE_MEMORY = os.getenv("CASE_MEMORY", "on")  # on | off: Cognee memory of held cases (M4)
 ARCHIL_API_KEY = os.getenv("ARCHIL_API_KEY", "")
 ARCHIL_REGION = os.getenv("ARCHIL_REGION", "aws-us-east-1")

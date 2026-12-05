@@ -1,6 +1,6 @@
 import pytest
 
-from app import sdn
+from app import config, sdn
 from app.screening import dob_status, nationality_status, normalize, screen
 
 ENTRIES = [
@@ -19,7 +19,8 @@ ENTRIES = [
 
 
 @pytest.fixture(autouse=True)
-def index():
+def index(monkeypatch):
+    monkeypatch.setattr(config, "SCREEN_BACKEND", "memory")  # unit tests never touch Atlas
     sdn.build_index(ENTRIES)
 
 
@@ -140,3 +141,31 @@ def test_parse_files_handles_padding_and_eof_line(tmp_path):
     assert entries[0]["aliases"] == ["VEKSELBERG, Victor"]
     assert entries[1]["type"] == "entity"
     assert entries[1]["remarks"] == ""
+
+
+def test_atlas_failure_falls_back_to_memory(monkeypatch):
+    from app import screening
+
+    def boom(query):
+        raise RuntimeError("search is down")
+
+    monkeypatch.setattr(config, "SCREEN_BACKEND", "atlas")
+    monkeypatch.setattr(screening, "_atlas_scores", boom)
+    assert screen("Viktor Vekselberg")[0]["ent_num"] == 24306
+
+
+def test_atlas_empty_answer_is_double_checked_in_memory(monkeypatch):
+    from app import screening
+
+    monkeypatch.setattr(config, "SCREEN_BACKEND", "atlas")
+    monkeypatch.setattr(screening, "_atlas_scores", lambda query: {})
+    assert screen("Viktor Vekselberg")[0]["name_score"] == 100
+
+
+def test_atlas_candidates_get_the_same_score(monkeypatch):
+    from app import screening
+
+    monkeypatch.setattr(config, "SCREEN_BACKEND", "atlas")
+    monkeypatch.setattr(screening, "_atlas_scores", lambda query: {24306: 100.0, 16666: 31.0})
+    top = screen("Viktor Vekselberg", "1957-04-14")[0]
+    assert (top["ent_num"], top["name_score"], top["dob_status"]) == (24306, 100, "match")

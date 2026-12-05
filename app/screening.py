@@ -7,6 +7,9 @@ from rapidfuzz import fuzz, process
 from app import config, sdn
 
 _RANK = {"match": 3, "near_miss": 2, "mismatch": 1}
+ATLAS_LIMIT = 300
+ATLAS_TIMEOUT_MS = 3000
+_atlas_warned = False
 
 
 def normalize(name: str) -> str:
@@ -60,6 +63,47 @@ def nationality_status(party_nat: str | None, list_nats: list[str]) -> str:
     return "match" if any(wanted == n.strip().casefold() for n in list_nats) else "mismatch"
 
 
+def _memory_scores(query: str) -> dict[int, float]:
+    """Scan every name and alias in memory."""
+    best: dict[int, float] = {}
+    for _, score, idx in process.extract(query, sdn.NAMES, scorer=fuzz.token_sort_ratio, limit=None):
+        ent = sdn.NAME_ENTS[idx]
+        if score > best.get(ent, -1):
+            best[ent] = score
+    return best
+
+
+def _atlas_scores(query: str) -> dict[int, float]:
+    """Atlas Search finds the fuzzy candidates; each is then given the same 0 to 100
+    token_sort_ratio as the in-memory scan, so the gate's thresholds mean the same thing."""
+    from app import db
+
+    docs = db.sdn_entries().aggregate([
+        {"$search": {"index": db.SEARCH_INDEX, "text": {
+            "query": query, "path": ["name", "aliases"], "fuzzy": {"maxEdits": 2, "maxExpansions": 100}}}},
+        {"$limit": ATLAS_LIMIT},
+        {"$project": {"_id": 0, "ent_num": 1}},
+    ], maxTimeMS=ATLAS_TIMEOUT_MS)
+    return {d["ent_num"]: max(fuzz.token_sort_ratio(query, n) for n in sdn.NAMES_BY_ENT[d["ent_num"]])
+            for d in docs if d["ent_num"] in sdn.NAMES_BY_ENT}
+
+
+def _scores(query: str) -> dict[int, float]:
+    """Best name score per list entry. Atlas Search first; the in-memory scan on any error,
+    and also whenever Atlas returns nothing, so an empty answer is always double-checked."""
+    global _atlas_warned
+    if config.SCREEN_BACKEND == "atlas":
+        try:
+            scores = _atlas_scores(query)
+            if scores:
+                return scores
+        except Exception as exc:
+            if not _atlas_warned:
+                _atlas_warned = True
+                print(f"[screening] Atlas Search unavailable ({type(exc).__name__}), using the in-memory matcher", flush=True)
+    return _memory_scores(query)
+
+
 def screen(name: str, dob: str | None = None, nationality: str | None = None) -> list[dict]:
     """Top five list candidates by name, best token_sort_ratio across the name and every alias.
 
@@ -69,13 +113,7 @@ def screen(name: str, dob: str | None = None, nationality: str | None = None) ->
     query = normalize(name)
     if not query or not sdn.NAMES:
         return []
-    hits = process.extract(query, sdn.NAMES, scorer=fuzz.token_sort_ratio, limit=None)
-    best: dict[int, float] = {}
-    for _, score, idx in hits:
-        ent = sdn.NAME_ENTS[idx]
-        if score > best.get(ent, -1):
-            best[ent] = score
-    ranked = sorted(best.items(), key=lambda kv: (-kv[1], kv[0]))
+    ranked = sorted(_scores(query).items(), key=lambda kv: (-kv[1], kv[0]))
     results = []
     for position, (ent, score) in enumerate(ranked):
         if position >= 5 and score < config.NAME_POSSIBLE:

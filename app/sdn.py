@@ -15,6 +15,7 @@ ALT_COLS = 5
 ENTRIES: dict[int, dict] = {}
 NAMES: list[str] = []      # normalized primary names and aliases
 NAME_ENTS: list[int] = []  # ent_num for each row of NAMES
+NAMES_BY_ENT: dict[int, list[str]] = {}  # the same names grouped by entry
 
 
 def _clean(value: str) -> str:
@@ -99,6 +100,7 @@ def build_index(entries: list[dict]) -> None:
     ENTRIES.clear()
     NAMES.clear()
     NAME_ENTS.clear()
+    NAMES_BY_ENT.clear()
     for e in entries:
         ENTRIES[e["ent_num"]] = e
         seen = set()
@@ -116,6 +118,7 @@ def build_index(entries: list[dict]) -> None:
                     seen.add(norm)
                     NAMES.append(norm)
                     NAME_ENTS.append(e["ent_num"])
+                    NAMES_BY_ENT.setdefault(e["ent_num"], []).append(norm)
 
 
 def render_entry(e: dict) -> str:
@@ -199,6 +202,10 @@ def load() -> dict:
     for e in entries:
         e.pop("_id", None)
     db.ensure_indexes()
+    try:
+        db.ensure_search_index()
+    except Exception as exc:  # screening falls back to the in-memory scan
+        print(f"Atlas Search index not created: {type(exc).__name__}", flush=True)
     build_index(entries)
     individuals = [e for e in entries if e["type"] == "individual"]
     return {
