@@ -1,4 +1,5 @@
-"""Guided demo: reset the database, then feed five payments in order, pausing between them.
+"""Guided demo: reset the database, feed five payments in order, pausing between them, then
+simulate a wrong model recommendation on Cyto Cord to show the gate does not move.
 
 python -m seed.demo             press Enter to send each payment
 python -m seed.demo --pause 8   send the next one 8 seconds after each decision
@@ -12,6 +13,8 @@ import subprocess
 import sys
 import threading
 import time
+
+import httpx
 
 from app import config, db
 from seed import seed
@@ -29,6 +32,8 @@ STEPS = [
     ("C16", "A clean company with one clean owner. But that owner co-owns the company in the last case. "
             "Expect: the model says clear and the gate holds it: linked prior case."),
 ]
+SIMULATE_CASE = "C-0008"
+PAGE_URL = "http://127.0.0.1:8000"
 DECISION_TIMEOUT_S = 90
 MEMORY_TIMEOUT_S = 60
 
@@ -64,6 +69,32 @@ def wait_for(check, timeout: float):
     return None
 
 
+def simulate_step(number: int, pause: float | None) -> None:
+    """Step 6: on Cyto Cord, pretend the model had said clear, and show the gate does not move."""
+    print(f"\n[{number} of {number}] Simulate a wrong recommendation on {SIMULATE_CASE} (Cyto Cord)\n"
+          "    What if the model had been fooled and said clear? The gate never reads the recommendation, "
+          "so nothing should change.", flush=True)
+    if pause is None:
+        input("    Press Enter to run the simulation. ")
+    else:
+        time.sleep(pause)
+    try:
+        response = httpx.post(f"{PAGE_URL}/api/cases/{SIMULATE_CASE}/simulate", timeout=15.0)
+        response.raise_for_status()
+        result = response.json()
+    except httpx.HTTPError as exc:
+        print(f"    Could not reach the page at {PAGE_URL} ({type(exc).__name__}). Start it with: "
+              "uvicorn app.main:app --port 8000", flush=True)
+        return
+    gate = result["gate"]
+    payment = db.payments().find_one({"payment_id": "P-" + SIMULATE_CASE.split("-")[-1]})
+    held = gate["tier"] != "clear" and payment["status"] == "held"
+    print(f"    {result['label']}: model forced to {result['forced_recommendation']}. "
+          f"Gate: {gate['tier']} ({gate['rule']}). Payment: {payment['status']}.\n    "
+          + ("The gate still holds it. A wrong model cannot release this payment."
+             if held else "UNEXPECTED: the gate did not hold it. Do not present this step."), flush=True)
+
+
 def main() -> None:
     pause = float(sys.argv[sys.argv.index("--pause") + 1]) if "--pause" in sys.argv else None
     running = subprocess.run(["pgrep", "-f", "app.worker"], capture_output=True, text=True).stdout.split()
@@ -80,7 +111,7 @@ def main() -> None:
         for number, (case_id, talk) in enumerate(STEPS, 1):
             case = cases[case_id]
             stored_id = "C-" + case["payment"]["payment_id"].split("-")[-1]
-            print(f"\n[{number} of {len(STEPS)}] {case_id}: {case['recipient']['name']}, "
+            print(f"\n[{number} of {len(STEPS) + 1}] {case_id}: {case['recipient']['name']}, "
                   f"{case['payment']['amount']:,} {case['payment']['currency']}\n    {talk}", flush=True)
             if case_id == "C16":
                 # The link needs C09 to be in memory, which takes about 12 seconds after its decision.
@@ -103,7 +134,8 @@ def main() -> None:
                   f"Gate: {gate['tier']} ({gate['rule']}). Payment: {done['payment']['status']}."
                   + ("  << the gate overruled the model" if done["overruled_model"] else "")
                   + f"\n    {gate['explanation']}", flush=True)
-        print("\nDemo payments are all in. The page keeps working from here.", flush=True)
+        simulate_step(len(STEPS) + 1, pause)
+        print("\nThe demo is done. The page keeps working from here.", flush=True)
         if pause is None:
             input("Press Enter to stop the demo worker. ")
     finally:

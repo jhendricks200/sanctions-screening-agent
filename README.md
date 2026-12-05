@@ -116,7 +116,7 @@ Load the list (from the Archil disk, or from `sdn.csv` and `alt.csv` in this fol
 .venv/bin/uvicorn app.main:app --port 8000
 ```
 
-Run the guided demo, which resets the database, starts its own worker and feeds five payments in order:
+Run the guided demo, which resets the database, starts its own worker, feeds five payments in order and then simulates a wrong recommendation on Cyto Cord:
 
 ```bash
 .venv/bin/python -m seed.demo
