@@ -128,6 +128,8 @@ Run the guided demo, which resets the database, starts its own worker, feeds fiv
 
 `python -m seed.demo --batch` sends the 100 payments in `seed/batch100.json` at once (95 clean payees and 5 known hits, in random order), runs them 6 at a time and prints how many cleared, how many were held, any clean payment wrongly held, any hit missed and the total time.
 
+`python -m seed.demo --strictness` sends the five payments in `seed/strictness_demo.json`, all to a payee whose name is a close variant of a real list entry, and prints what the gate decides for each at `loose`, `standard` and `strict`.
+
 Or run the pieces yourself: `python -m seed.seed` to reset, `python -m app.worker` to process, `python -m seed.feed` to insert all fifteen payments a few seconds apart.
 
 Tests and the eval:

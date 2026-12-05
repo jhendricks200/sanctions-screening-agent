@@ -1,0 +1,139 @@
+{
+ "note": "Five made-up payments to payees named Kim Cheong Mann, a close spelling variant of a real list entry. They differ only in location, date of birth and nationality, so they show what STRICTNESS changes and what it does not.",
+ "nearest_list_entry": {
+  "ent_num": 22992,
+  "name": "KIM, Jong Man",
+  "alias": "KIM, Cho'ng-man",
+  "dob": "1956-07-16",
+  "nationality": "Korea, North",
+  "program": "DPRK4",
+  "name_score": 92.9
+ },
+ "payments": [
+  {
+   "id": "K1",
+   "recipient": {
+    "party_id": "K-01",
+    "name": "Kim Cheong Mann",
+    "kind": "person",
+    "dob": "1988-03-22",
+    "nationality": "South Korea",
+    "country": "South Korea",
+    "city": "Seoul",
+    "owners": []
+   },
+   "payment": {
+    "payment_id": "P-2001",
+    "amount": 3200,
+    "currency": "USD",
+    "memo": "Interpreter fees, Seoul trade fair"
+   },
+   "expected": {
+    "loose": "clear",
+    "standard": "clear",
+    "strict": "clear"
+   },
+   "why": "Date of birth differs and the country differs, so every setting clears it."
+  },
+  {
+   "id": "K2",
+   "recipient": {
+    "party_id": "K-02",
+    "name": "Kim Cheong Mann",
+    "kind": "person",
+    "dob": null,
+    "nationality": "South Korea",
+    "country": "South Korea",
+    "city": "Seoul",
+    "owners": []
+   },
+   "payment": {
+    "payment_id": "P-2002",
+    "amount": 5400,
+    "currency": "USD",
+    "memo": "Consulting invoice 2281"
+   },
+   "expected": {
+    "loose": "clear",
+    "standard": "hold",
+    "strict": "hold"
+   },
+   "why": "No date of birth on record. The country clearly differs, so only loose clears it."
+  },
+  {
+   "id": "K3",
+   "recipient": {
+    "party_id": "K-03",
+    "name": "Kim Cheong Mann",
+    "kind": "person",
+    "dob": null,
+    "nationality": null,
+    "country": "United States",
+    "city": "Florida",
+    "owners": []
+   },
+   "payment": {
+    "payment_id": "P-2003",
+    "amount": 1750,
+    "currency": "USD",
+    "memo": "Boat maintenance, Tampa marina"
+   },
+   "expected": {
+    "loose": "hold",
+    "standard": "hold",
+    "strict": "hold"
+   },
+   "why": "No date of birth and no nationality on record, so nothing tells them apart at any setting."
+  },
+  {
+   "id": "K4",
+   "recipient": {
+    "party_id": "K-04",
+    "name": "Kim Cheong Mann",
+    "kind": "person",
+    "dob": "1979-11-02",
+    "nationality": "Korea, North",
+    "country": "United States",
+    "city": "San Jose",
+    "owners": []
+   },
+   "payment": {
+    "payment_id": "P-2004",
+    "amount": 8900,
+    "currency": "USD",
+    "memo": "Semiconductor test contract, milestone 2"
+   },
+   "expected": {
+    "loose": "clear",
+    "standard": "clear",
+    "strict": "hold"
+   },
+   "why": "Date of birth differs but the nationality is the same as the list entry, so only strict holds it."
+  },
+  {
+   "id": "K5",
+   "recipient": {
+    "party_id": "K-05",
+    "name": "Kim Cheong Mann",
+    "kind": "person",
+    "dob": "1956-07-16",
+    "nationality": "United States",
+    "country": "United States",
+    "city": "Florida",
+    "owners": []
+   },
+   "payment": {
+    "payment_id": "P-2005",
+    "amount": 12500,
+    "currency": "USD",
+    "memo": "Property management retainer, Miami"
+   },
+   "expected": {
+    "loose": "human_gate",
+    "standard": "human_gate",
+    "strict": "human_gate"
+   },
+   "why": "Date of birth matches the list entry exactly. No setting moves a date-of-birth match."
+  }
+ ]
+}
