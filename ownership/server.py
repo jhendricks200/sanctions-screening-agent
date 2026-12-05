@@ -7,7 +7,6 @@ from urllib.parse import parse_qs, urlparse
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
-import offshore_leaks  # noqa: E402
 from graph import Graph  # noqa: E402
 from tracer import DEFAULT_MAX_DEPTH, trace  # noqa: E402
 
@@ -59,21 +58,11 @@ class Handler(BaseHTTPRequestHandler):
             result["max_depth"] = max_depth
             result["graph"] = subgraph(GRAPH, company_id)
             return self.send(200, result)
-        if path.startswith("/api/risk/"):
-            company_id = path[len("/api/risk/"):]
-            if company_id not in GRAPH.nodes:
-                return self.send(404, {"error": "unknown company"})
-            ids = sorted(GRAPH.ancestors(company_id))
-            return self.send(200, {"signals": offshore_leaks.graph_signals(GRAPH, ids)})
         self.send(404, {"error": "not found"})
 
     def log_message(self, fmt, *args):
         sys.stderr.write("%s %s\n" % (self.address_string(), fmt % args))
 
 
-def make_server(port=PORT, host="0.0.0.0"):
-    return ThreadingHTTPServer((host, port), Handler)
-
-
 if __name__ == "__main__":
-    make_server().serve_forever()
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

@@ -49,10 +49,6 @@
   .edge text { font-size: 11px; fill: var(--ink); text-anchor: middle; paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
   .edge.trigger text { fill: var(--red); font-weight: 600; }
   .edge.untraced { opacity: .3; }
-  .node.risk rect { stroke: #d98e04; stroke-dasharray: 5 3; stroke-width: 2; }
-  details.risk { margin-top: 16px; }
-  details.risk summary { cursor: pointer; color: var(--grey); }
-  details.risk ul { margin: 8px 0 0; padding-left: 18px; }
 </style>
 </head>
 <body>
@@ -67,10 +63,6 @@
   <div id="graph"></div>
   <ol id="log"></ol>
 </div>
-<details class="risk" id="risk" hidden>
-  <summary>Risk signals (not used in decision)</summary>
-  <ul id="risk-list"></ul>
-</details>
 
 <script>
 (function () {
@@ -284,30 +276,6 @@
     runBtn.disabled = false;
   }
 
-  function showRisk(view, signals) {
-    var list = document.getElementById("risk-list");
-    list.innerHTML = "";
-    var any = false;
-    for (var id in signals) {
-      if (!view.nodes[id]) continue;
-      any = true;
-      view.nodes[id].g.classList.add("risk");
-      signals[id].forEach(function (r) {
-        var li = document.createElement("li");
-        li.appendChild(document.createTextNode(r.name + " matches "));
-        var a = document.createElement("a");
-        a.href = r.url;
-        a.target = "_blank";
-        a.rel = "noopener";
-        a.textContent = r.matched_entity;
-        li.appendChild(a);
-        li.appendChild(document.createTextNode(", " + r.dataset + ", score " + r.score));
-        list.appendChild(li);
-      });
-    }
-    document.getElementById("risk").hidden = !any;
-  }
-
   function run() {
     if (timer) clearTimeout(timer);
     var my = ++runId;
@@ -322,11 +290,6 @@
         if (my !== runId) return;
         if (data.error) { verdictEl.textContent = data.error; runBtn.disabled = false; return; }
         var view = draw(data);
-        document.getElementById("risk").hidden = true;
-        fetch("api/risk/" + encodeURIComponent(data.company_id))
-          .then(function (r) { return r.json(); })
-          .then(function (r) { if (my === runId && r.signals) showRisk(view, r.signals); })
-          .catch(function () {});
         var i = 0;
         (function next() {
           if (my !== runId) return;
