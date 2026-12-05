@@ -4,7 +4,7 @@ import unicodedata
 
 from rapidfuzz import fuzz, process
 
-from app import sdn
+from app import config, sdn
 
 _RANK = {"match": 3, "near_miss": 2, "mismatch": 1}
 
@@ -61,26 +61,36 @@ def nationality_status(party_nat: str | None, list_nats: list[str]) -> str:
 
 
 def screen(name: str, dob: str | None = None, nationality: str | None = None) -> list[dict]:
-    """Top five list candidates. Best token_sort_ratio across the name and every alias."""
+    """Top five list candidates by name, best token_sort_ratio across the name and every alias.
+
+    Any further candidate at or above NAME_POSSIBLE whose date of birth matches exactly is
+    appended, so a common name can never push the real person out of the list.
+    """
     query = normalize(name)
     if not query or not sdn.NAMES:
         return []
-    hits = process.extract(query, sdn.NAMES, scorer=fuzz.token_sort_ratio, limit=50)
+    hits = process.extract(query, sdn.NAMES, scorer=fuzz.token_sort_ratio, limit=None)
     best: dict[int, float] = {}
     for _, score, idx in hits:
         ent = sdn.NAME_ENTS[idx]
         if score > best.get(ent, -1):
             best[ent] = score
+    ranked = sorted(best.items(), key=lambda kv: (-kv[1], kv[0]))
     results = []
-    for ent, score in sorted(best.items(), key=lambda kv: -kv[1])[:5]:
+    for position, (ent, score) in enumerate(ranked):
+        if position >= 5 and score < config.NAME_POSSIBLE:
+            break
         e = sdn.ENTRIES[ent]
+        status = dob_status(dob, e["dobs"])
+        if position >= 5 and status != "match":
+            continue
         results.append({
             "ent_num": ent,
             "name": e["name"],
             "type": e["type"],
             "program": e["program"],
             "name_score": round(score, 1),
-            "dob_status": dob_status(dob, e["dobs"]),
+            "dob_status": status,
             "nationality_status": nationality_status(nationality, e["nationalities"]),
         })
     return results

@@ -51,6 +51,21 @@ def test_returns_at_most_five_one_per_entry():
     assert len({r["ent_num"] for r in results}) == len(results)
 
 
+def test_name_without_patronymic_reaches_the_listed_person():
+    top = screen("Viktor Vekselberg", None, None)[0]
+    assert (top["ent_num"], top["name_score"]) == (24306, 100)
+
+
+def test_exact_dob_match_is_kept_beyond_the_top_five():
+    crowd = [{"ent_num": 100 + i, "name": "IVANOV, Sergei", "type": "individual", "program": "X", "aliases": [],
+              "dobs": ["1950-01-01"], "nationalities": [], "remarks": ""} for i in range(8)]
+    crowd[7]["dobs"] = ["1991-08-14"]
+    sdn.build_index(crowd)
+    results = screen("Sergei Ivanov", "1991-08-14", None)
+    assert len(results) == 6
+    assert results[-1]["ent_num"] == 107 and results[-1]["dob_status"] == "match"
+
+
 def test_unrelated_name_scores_low():
     assert screen("Brightwater Office Supply LLC", None, None)[0]["name_score"] < 75
 

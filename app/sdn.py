@@ -100,11 +100,21 @@ def build_index(entries: list[dict]) -> None:
     NAME_ENTS.clear()
     for e in entries:
         ENTRIES[e["ent_num"]] = e
+        seen = set()
         for name in [e["name"], *e["aliases"]]:
-            norm = normalize(name)
-            if norm:
-                NAMES.append(norm)
-                NAME_ENTS.append(e["ent_num"])
+            variants = [name]
+            if e["type"] == "individual" and "," in name:
+                # 'ROTENBERG, Boris Romanovich' is also screened as 'BORIS ROTENBERG', so a
+                # name given without the patronymic still reaches the listed person.
+                last, given = name.split(",", 1)
+                if len(given.split()) > 1:
+                    variants.append(f"{given.split()[0]} {last}")
+            for variant in variants:
+                norm = normalize(variant)
+                if norm and norm not in seen:
+                    seen.add(norm)
+                    NAMES.append(norm)
+                    NAME_ENTS.append(e["ent_num"])
 
 
 def render_entry(e: dict) -> str:
