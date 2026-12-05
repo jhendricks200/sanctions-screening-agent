@@ -7,12 +7,27 @@
   const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   const known = () => Object.values(D.live).map((r) => r.graph.nodes.find((n) => n.id === r.company_id) || {}).map((n) => n.name);
   const realFetch = window.fetch.bind(window);
+  const LIVE_API = "https://8001--main--clearhold-72eb--leylaguliyeva.coder.c1.workshop.cdr.dev";
+  async function tryLive(path) {
+    if (!LIVE_API) return null;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 12000);
+    try {
+      const r = await realFetch(LIVE_API + path, { signal: ctl.signal, credentials: "omit" });
+      if (!r.ok && r.status !== 404) return null;
+      return json(r.status, await r.json());
+    } catch (e) { return null; } finally { clearTimeout(t); }
+  }
   window.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input.url, location.href);
     const i = url.pathname.indexOf("/api/");
     if (i < 0 && !url.pathname.startsWith("api/")) return realFetch(input, init);
     const p = url.pathname.slice(i);
     const depth = url.searchParams.get("max_depth");
+    if (/^\/api\/(search|trace\/live\/|risk\/live\/)/.test(p)) {
+      const live = await tryLive(p + url.search);
+      if (live) return live;
+    }
     if (p === "/api/companies") return json(200, D.companies);
     if (p === "/api/search") {
       const q = (url.searchParams.get("q") || "").toLowerCase().trim();
