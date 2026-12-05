@@ -5,8 +5,10 @@ MIN_WORDS = 6
 
 
 def norm(text: str) -> str:
-    """Lowercase, punctuation stripped, whitespace collapsed."""
-    text = (text or "").lower().replace("'", "").replace("’", "")
+    """Lowercase, punctuation stripped, whitespace collapsed. A line break or tab written out as
+    backslash-n, backslash-r or backslash-t counts as whitespace, since the model sometimes
+    copies across two lines that way."""
+    text = re.sub(r"\\[nrt]", " ", text or "").lower().replace("'", "").replace("’", "")
     return " ".join(re.sub(r"[^a-z0-9]+", " ", text).split())
 
 

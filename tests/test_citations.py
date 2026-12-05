@@ -126,3 +126,13 @@ def test_ownership_needs_a_verified_finding():
 
 def test_ownership_missing_finding():
     assert verify_ownership(chain("Valerii Copeichin", 60), None)["verified"] is False
+
+
+def test_quote_with_a_written_out_line_break_verifies():
+    # The model sometimes copies across two lines and writes the break as the two characters \ and n.
+    source = "SDN entry 49896: PALOMA PRECIOUS DMCC\nType: entity\nProgram: RUSSIA-EO14024"
+    finding = {"claim": "x", "source_type": "sdn", "source": "49896",
+               "quote": "SDN entry 49896: PALOMA PRECIOUS DMCC\\nType: entity"}
+    assert verify_finding(finding, source)["verified"] is True
+    # A word that merely starts with n is not swallowed, and a wrong quote still fails.
+    assert verify_finding({**finding, "quote": "SDN entry 49896: PALOMA PRECIOUS DMCC\\nType: individual person"}, source)["verified"] is False
