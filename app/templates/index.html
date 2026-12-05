@@ -1,49 +1,785 @@
 <!doctype html>
-<!-- Bare stub. Leyla owns this file and the dashboard: replace freely.
-     Data comes from GET /api/cases (refreshed every two seconds). Each case follows the
-     contract in SPEC.md plus allowed_actions (the buttons to show), sources and simulation.
-     Actions: POST /api/cases/{id}/human {action, by, note} and POST /api/cases/{id}/simulate.
-     Citations link to the URL for web sources, /source/sdn/{ent_num} and /source/party/{party_id}. -->
+<!-- Sanctions investigator dashboard (Leyla). One file: no framework, no build step, no static mount.
+     Data: GET /api/cases and GET /api/audit every two seconds. Actions: POST /api/cases/{id}/human
+     {action, by, note} and POST /api/cases/{id}/simulate. Buttons come from the case's allowed_actions. -->
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <title>Sanctions investigator</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sanctions investigator</title>
+<style>
+  :root {
+    --bg: #f5f5f2; --panel: #fff; --ink: #1b1d21; --muted: #6b6f76; --line: #e3e3de;
+    --clear: #1f7a4d; --clear-bg: #e5f3eb; --hold: #9a6200; --hold-bg: #fdf1dc;
+    --gate: #b42318; --gate-bg: #fde8e6; --accent: #23395d;
+    --mono: ui-monospace, "SFMono-Regular", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  h1, h2, h3 { margin: 0; font-weight: 600; }
+  h1 { font-size: 17px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+  h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 10px; }
+  a { color: var(--accent); }
+  .muted { color: var(--muted); }
+  .small { font-size: 12px; }
+  .mono { font-family: var(--mono); font-size: 12px; }
+
+  .topbar { display: flex; justify-content: space-between; align-items: center; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; gap: 12px; align-items: center; }
+  .brand-mark { width: 28px; height: 28px; border-radius: 6px; background: linear-gradient(135deg, var(--accent), #4b6a9b); }
+  .tagline { margin: 0; color: var(--muted); font-size: 12px; }
+  .topbar-right { display: flex; gap: 16px; align-items: center; }
+  .reviewer { font-size: 12px; color: var(--muted); display: flex; gap: 6px; align-items: center; }
+  .reviewer input { padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; width: 140px; }
+  .conn { font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--line); color: var(--muted); }
+  .conn.live { background: var(--clear-bg); color: var(--clear); }
+  .conn.error { background: var(--gate-bg); color: var(--gate); }
+
+  .layout { display: grid; grid-template-columns: 300px minmax(0, 1fr) 300px; gap: 16px; padding: 16px 20px; height: calc(100% - 57px); }
+  .layout.no-audit { grid-template-columns: 300px minmax(0, 1fr); }
+  .panel[hidden] { display: none; }
+  #audit-toggle.on { background: var(--bg); color: var(--ink); }
+  .audit li.a-row { cursor: pointer; }
+  .audit li.a-row .a-detail { display: none; margin-top: 4px; }
+  .audit li.a-row.expanded .a-detail { display: block; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: auto; min-height: 0; }
+  .panel-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px 8px; position: sticky; top: 0; background: var(--panel); z-index: 1; }
+
+  .tier { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; text-transform: uppercase; letter-spacing: .03em; white-space: nowrap; }
+  .tier-clear { background: var(--clear-bg); color: var(--clear); }
+  .tier-hold { background: var(--hold-bg); color: var(--hold); }
+  .tier-human_gate { background: var(--gate-bg); color: var(--gate); }
+  .tier-pending { background: var(--line); color: var(--muted); }
+
+  .queue-summary { display: flex; gap: 6px; padding: 0 14px 10px; flex-wrap: wrap; }
+  .queue { list-style: none; margin: 0; padding: 0 8px 8px; }
+  .queue li { padding: 10px; border-radius: 8px; cursor: pointer; border: 1px solid transparent; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; }
+  .queue li:hover { background: var(--bg); }
+  .queue li.selected { background: #eef2f8; border-color: #c9d4e6; }
+  .queue li.fresh { animation: flash 1.8s ease-out; }
+  @keyframes flash { from { background: #fff2b3; } to { background: transparent; } }
+  .q-recipient { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .q-amount { text-align: right; font-variant-numeric: tabular-nums; }
+  .q-meta { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  .case-empty { padding: 40px; color: var(--muted); text-align: center; }
+  .case { padding: 0; }
+  .chip.bad { color: var(--gate); border-color: #f1b8b2; }
+  .case-body .sim-banner { margin-top: 16px; }
+  .case section { margin-top: 22px; }
+  .case-head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
+  .case-head h2.recipient { font-size: 22px; text-transform: none; letter-spacing: 0; color: var(--ink); }
+  .case-sub { color: var(--muted); margin-top: 2px; }
+  .amount { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+  .pay-status { font-size: 12px; font-weight: 700; text-transform: uppercase; text-align: right; }
+  .pay-status.held { color: var(--hold); }
+  .pay-status.cleared, .pay-status.released { color: var(--clear); }
+  .pay-status.blocked { color: var(--gate); }
+  .memo { margin-top: 10px; padding: 8px 10px; background: var(--bg); border-radius: 6px; font-size: 13px; }
+  .memo .label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; margin-right: 6px; }
+
+  .decision { display: grid; grid-template-columns: minmax(0, 1fr) 36px minmax(0, 1fr); align-items: stretch; }
+  .decision .rule { word-break: break-all; }
+  .decision .arrow { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 20px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card-label { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: 6px; }
+  .big { font-size: 18px; font-weight: 600; margin-bottom: 6px; }
+  .card.gate-human_gate { border-color: #f1b8b2; background: #fffafa; }
+  .card.gate-hold { border-color: #f3d6a0; background: #fffcf5; }
+  .card.gate-clear { border-color: #b6dcc6; background: #f8fcfa; }
+  .rule { font-family: var(--mono); font-size: 12px; background: var(--bg); padding: 1px 6px; border-radius: 4px; }
+  .overruled { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--gate); }
+
+  .own-wrap { border: 1px solid var(--line); border-radius: 8px; padding: 16px; overflow-x: auto; }
+  .own-tree { display: flex; flex-direction: column; align-items: center; width: max-content; min-width: 100%; margin: 0 auto; }
+  .own-owners { display: flex; gap: 12px; justify-content: center; align-items: flex-end; }
+  .own-branch { display: flex; flex-direction: column; align-items: center; }
+  .own-edge { display: flex; flex-direction: column; align-items: center; margin: 4px 0; }
+  .own-edge .line { width: 2px; height: 16px; background: #b9bcc2; }
+  .own-edge .head { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 8px solid #b9bcc2; }
+  .own-edge .pct { font-size: 12px; font-weight: 700; padding: 1px 8px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); text-decoration: none; color: var(--ink); white-space: nowrap; }
+  .own-edge.sanctioned .line { background: var(--gate); }
+  .own-edge.sanctioned .head { border-top-color: var(--gate); }
+  .own-edge.sanctioned .pct { color: var(--gate); border-color: #f1b8b2; background: var(--gate-bg); }
+  .own-edge.unverified .line { background: repeating-linear-gradient(to bottom, #b9bcc2 0 4px, transparent 4px 8px); }
+  .own-edge.unverified .pct { border-style: dashed; color: var(--muted); }
+  .box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 120px; max-width: 200px; text-align: center; background: #fff; }
+  .box .name { font-weight: 600; }
+  .box .sub { font-size: 11px; color: var(--muted); }
+  .box.sanctioned { border: 2px solid var(--gate); background: var(--gate-bg); }
+  .box.sanctioned .sub { color: var(--gate); font-weight: 600; }
+  .box.possible { border: 2px solid var(--hold); background: var(--hold-bg); }
+  .box.uncited { border-style: dashed; }
+  .box.recipient { border: 2px solid var(--accent); }
+  .box.recipient.blocked { border-color: var(--gate); box-shadow: 0 0 0 3px var(--gate-bg); }
+  .own-meter { margin-top: 16px; }
+  .meter { position: relative; height: 12px; background: var(--bg); border-radius: 999px; border: 1px solid var(--line); }
+  .meter .fill { height: 100%; border-radius: 999px; background: var(--gate); transition: width .6s ease; }
+  .meter .fill.partial { background: var(--hold); }
+  .meter .mark50 { position: absolute; left: 50%; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+  .meter-labels { display: flex; justify-content: space-between; font-size: 12px; margin-top: 6px; }
+  .own-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 12px; }
+  .own-legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; border: 2px solid var(--line); }
+  .own-legend .l-s::before { border-color: var(--gate); background: var(--gate-bg); }
+  .own-legend .l-p::before { border-color: var(--hold); background: var(--hold-bg); }
+  .own-legend .l-u::before { border-style: dashed; }
+
+  .citations-score { font-size: 12px; font-weight: 600; margin-left: 8px; text-transform: none; letter-spacing: 0; }
+  .ok { color: var(--clear); }
+  .bad { color: var(--gate); }
+  .findings { list-style: none; margin: 0; padding: 0; }
+  .findings li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .findings li.unverified { border-color: #f1b8b2; background: #fffafa; }
+  .findings li.linked { box-shadow: inset 3px 0 0 var(--accent); }
+  .finding-top { display: flex; justify-content: space-between; gap: 10px; }
+  .finding-claim { font-weight: 600; }
+  .finding-claim .idx { color: var(--muted); font-weight: 400; margin-right: 4px; }
+  .verified-tag { font-size: 11px; font-weight: 700; white-space: nowrap; }
+  blockquote { margin: 8px 0 6px; padding: 6px 10px; border-left: 3px solid #c9d4e6; background: #f7f9fc; font-family: Georgia, serif; font-size: 14px; }
+  .finding-src { font-size: 12px; color: var(--muted); word-break: break-all; }
+  .src-type { font-size: 10px; text-transform: uppercase; font-weight: 700; letter-spacing: .04em; padding: 1px 5px; border-radius: 3px; background: var(--line); color: var(--ink); margin-right: 6px; }
+  details.pages summary { cursor: pointer; font-size: 12px; color: var(--muted); margin-top: 6px; }
+  details.pages ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+  details.pages li { margin-bottom: 4px; word-break: break-all; }
+
+  table.screens { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.screens th, table.screens td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  table.screens th { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 600; }
+  .status-match { color: var(--gate); font-weight: 600; }
+  .status-near_miss { color: var(--hold); font-weight: 600; }
+  .status-mismatch { color: var(--clear); }
+  .status-unknown { color: var(--muted); }
+
+  .draft { white-space: pre-wrap; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fcfcfa; font-size: 13px; margin-bottom: 8px; }
+  .draft-label { font-size: 12px; font-weight: 600; margin-bottom: 4px; }
+
+  .actions-box { border: 1px solid var(--line); border-radius: 8px; padding: 14px; }
+  .actions-box textarea { width: 100%; min-height: 56px; font: inherit; padding: 8px; border: 1px solid var(--line); border-radius: 6px; resize: vertical; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button { font: inherit; font-weight: 600; padding: 7px 14px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+  button:hover { background: var(--bg); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.danger { background: var(--gate); color: #fff; border-color: var(--gate); }
+  button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  button.go { background: var(--clear); color: #fff; border-color: var(--clear); }
+  button.ghost { background: transparent; color: var(--muted); font-weight: 500; }
+  .action-note { font-size: 12px; color: var(--muted); margin-top: 8px; }
+  .action-error { font-size: 12px; color: var(--gate); margin-top: 8px; font-weight: 600; }
+  .human-done { padding: 10px 12px; border-radius: 8px; background: var(--bg); }
+  .second-reviewer { margin-top: 8px; font-size: 12px; font-weight: 600; color: var(--hold); }
+  .sim-row { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: flex; align-items: center; gap: 10px; }
+  .sim-banner { margin-top: 12px; padding: 10px 14px; border-radius: 8px; border: 2px dashed var(--hold); background: var(--hold-bg); font-size: 13px; }
+  .sim-banner strong { display: block; text-transform: uppercase; font-size: 11px; letter-spacing: .05em; color: var(--hold); margin-bottom: 2px; }
+
+  .audit { list-style: none; margin: 0; padding: 0 14px 14px; }
+  .audit li { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 12px; }
+  .audit .a-top { display: flex; justify-content: space-between; gap: 8px; }
+  .audit .a-actor { font-weight: 600; }
+  .audit .a-actor.human { color: var(--accent); }
+  .audit .a-actor.simulation { color: var(--hold); }
+  .audit .a-detail { color: var(--muted); font-family: var(--mono); font-size: 11px; word-break: break-word; }
+
+  /* verdict + decision bar (stays at the top of the case while scrolling) */
+  .decide-bar { position: sticky; top: 0; z-index: 2; background: var(--panel); padding: 14px 22px 12px; border-bottom: 1px solid var(--line); }
+  .verdict { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); }
+  .verdict.v-human_gate { background: var(--gate-bg); border-color: #f1b8b2; }
+  .verdict.v-hold { background: var(--hold-bg); border-color: #f3d6a0; }
+  .verdict.v-clear { background: var(--clear-bg); border-color: #b6dcc6; }
+  .verdict .v-icon { font-size: 22px; line-height: 1; margin-top: 2px; }
+  .verdict .v-title { font-size: 18px; font-weight: 700; }
+  .verdict.v-human_gate .v-title { color: var(--gate); }
+  .verdict.v-hold .v-title { color: var(--hold); }
+  .verdict.v-clear .v-title { color: var(--clear); }
+  .verdict .v-why { font-size: 14px; margin-top: 2px; }
+  .verdict .v-next { font-size: 13px; color: var(--muted); margin-top: 4px; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .chip { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--bg); border: 1px solid var(--line); }
+  .chip b { font-variant-numeric: tabular-nums; }
+  .decide-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+  .decide-row input.note { flex: 1 1 220px; min-width: 180px; padding: 7px 10px; font: inherit; border: 1px solid var(--line); border-radius: 6px; }
+  .decided { margin-top: 10px; font-size: 13px; padding: 8px 12px; border-radius: 8px; background: var(--bg); }
+  .case-body { padding: 4px 22px 28px; }
+  .case-body section { margin-top: 20px; }
+  .summary-clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+  /* folded detail sections */
+  details.fold { border: 1px solid var(--line); border-radius: 8px; margin-top: 12px; }
+  details.fold > summary { cursor: pointer; padding: 10px 14px; font-size: 13px; font-weight: 600; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary::after { content: "▸"; color: var(--muted); transition: transform .15s; }
+  details.fold[open] > summary::after { transform: rotate(90deg); }
+  details.fold > summary .s-hint { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 8px; }
+  details.fold > .fold-body { padding: 0 14px 14px; }
+
+  /* queue groups */
+  .q-group { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); padding: 10px 10px 4px; cursor: pointer; user-select: none; }
+  .q-group:hover { color: var(--ink); }
+  .queue li.q-item { grid-template-columns: 1fr auto; }
+  .queue li.q-item .q-recipient { white-space: normal; overflow: visible; }
+  .q-reason { font-size: 12px; grid-column: 1 / -1; }
+  .q-reason.r-human_gate { color: var(--gate); }
+  .q-reason.r-hold { color: var(--hold); }
+  .q-reason.r-clear { color: var(--clear); }
+  .q-foot { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-size: 11px; }
+  .queue li.done { opacity: .72; }
+
+  @media (max-width: 1100px) {
+    .layout { grid-template-columns: 260px minmax(0, 1fr); height: auto; }
+    .audit-panel { grid-column: 1 / -1; max-height: 340px; }
+  }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .layout > .panel:first-child { max-height: 280px; }
+  }
+</style>
 </head>
 <body>
-  <h1>Sanctions investigator</h1>
-  <p id="count">Loading</p>
-  <table border="1" cellpadding="4">
-    <thead>
-      <tr><th>Case</th><th>Recipient</th><th>Amount</th><th>Model</th><th>Gate</th><th>Rule</th><th>Payment</th><th>Allowed actions</th></tr>
-    </thead>
-    <tbody id="queue"></tbody>
-  </table>
-  <script>
-    function cell(row, text) {
-      const td = document.createElement("td");
-      td.textContent = text == null ? "" : text;
-      row.appendChild(td);
+  <header class="topbar">
+    <h1>Sanctions investigator</h1>
+    <div class="topbar-right">
+      <span id="conn" class="conn">connecting…</span>
+      <button id="audit-toggle" class="ghost">Audit log</button>
+      <label class="reviewer">Reviewer <input id="reviewer" type="text" placeholder="your name" autocomplete="off"></label>
+    </div>
+  </header>
+
+  <main class="layout no-audit">
+    <section class="panel" aria-label="Payment queue">
+      <div class="panel-head"><h2>Payment queue</h2><span id="queue-count" class="muted small"></span></div>
+      <div id="queue-summary" class="queue-summary"></div>
+      <ul id="queue" class="queue"></ul>
+    </section>
+
+    <section class="panel" aria-label="Case">
+      <div id="case" class="case-empty"><p>Waiting for payments…</p></div>
+    </section>
+
+    <section class="panel audit-panel" aria-label="Audit log" hidden>
+      <div class="panel-head">
+        <h2>Audit log</h2>
+        <span><label class="muted small"><input id="audit-filter" type="checkbox"> this case only</label>
+        <button id="audit-close" class="ghost" style="padding:0 4px" title="Close">✕</button></span>
+      </div>
+      <ol id="audit" class="audit"></ol>
+    </section>
+  </main>
+
+<script>
+(() => {
+  "use strict";
+
+  const POLL_MS = 2000;
+  const NAME_POSSIBLE = 75, ENTITY_STRONG = 95;   // display only; the gate's own thresholds decide
+  const CONFIRMED_RULES = ["strong_identity_match", "sanctioned_ownership_50"];
+  const NOTE_REQUIRED = new Set(["release", "dispute_match"]);
+  const ACTION_LABEL = { release: "Release payment", block: "Block payment", file_report: "File report", escalate: "Escalate", dispute_match: "Dispute match" };
+  const ACTION_CLASS = { release: "go", block: "danger", file_report: "primary", escalate: "", dispute_match: "" };
+  const ACTION_PAST = { release: "Released", block: "Blocked", file_report: "Report filed", escalate: "Escalated", dispute_match: "Disputed" };
+  const didBy = (h) => `${ACTION_PAST[h.action] || h.action} by ${h.by}`;
+  const TIER_LABEL = { clear: "Cleared", hold: "On hold", human_gate: "Stopped" };
+  const REC_TIER = { clear: "clear", hold: "hold", escalate: "human_gate" };
+  const VERDICT = {
+    human_gate: { title: "Stopped" },
+    hold: { title: "On hold" },
+    clear: { title: "Cleared" },
+  };
+
+  // One plain sentence: why the gate decided what it did.
+  function plainReason(c) {
+    const f = c.facts || {}, rs = f.recipient_screen || {};
+    const sp = f.sanctioned_ownership_pct != null ? `${Math.round(f.sanctioned_ownership_pct * 10) / 10}%` : "";
+    switch (c.gate?.rule) {
+      case "sanctioned_ownership_50": return `${sp} owned by sanctioned persons (50% rule)`;
+      case "sanctioned_ownership_partial": return `Partly owned by sanctioned persons (${sp}, under 50%)`;
+      case "strong_identity_match": return `Matches a sanctioned ${rs.dob_status === "match" ? "person by name and birth date" : "party on the OFAC list"}`;
+      case "near_miss_dob": return "Same name as a sanctioned person, birth date nearly identical";
+      case "identity_unresolved": return "Same name as a sanctioned person, birth date unknown";
+      case "ownership_unverified": return "A sanctioned person may own part of it, stake not confirmed";
+      case "citation_failed": return "A quote in the evidence could not be found in its source";
+      case "linked_prior_case": return "Linked to an earlier flagged case";
+      case "agent_error": return "Investigation did not finish, held to be safe";
+      case "default_hold": return "Result unclear, held to be safe";
+      case "clear": return "No sanctions match found";
+      default: return c.gate?.explanation || "Being investigated";
     }
-    async function refresh() {
-      const cases = await (await fetch("/api/cases")).json();
-      document.getElementById("count").textContent = cases.length + " cases";
-      const body = document.getElementById("queue");
-      body.replaceChildren();
-      for (const c of cases) {
-        const row = document.createElement("tr");
-        cell(row, c.case_id);
-        cell(row, c.payment.recipient);
-        cell(row, c.payment.amount + " " + c.payment.currency);
-        cell(row, c.model.recommendation);
-        cell(row, c.gate.tier);
-        cell(row, c.gate.rule);
-        cell(row, c.payment.status);
-        cell(row, c.allowed_actions.join(", "));
-        body.appendChild(row);
+  }
+  const needsDecision = (c) => (c.allowed_actions || []).length > 0;
+
+  const state = {
+    cases: [], audit: [], selected: decodeURIComponent(location.hash.slice(1)) || null,
+    seen: new Set(), firstLoad: true, everLive: false,
+    caseKey: "", queueKey: "", auditKey: "",
+    open: new Set(), closed: new Set(),   // folded sections the reviewer opened or closed
+    groups: { needs: true, done: false }, // queue groups
+    auditOpen: new Set(),                 // audit rows expanded
+  };
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- helpers ----------
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const norm = (s) => String(s ?? "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
+  function money(amount, currency) {
+    try { return new Intl.NumberFormat("en-US", { style: "currency", currency: currency || "USD", maximumFractionDigits: 0 }).format(amount); }
+    catch { return `${amount} ${currency || ""}`; }
+  }
+  function clock(ts) {
+    if (!ts) return "";
+    const d = new Date(ts);
+    return isNaN(d) ? String(ts) : d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+  }
+  function seconds(a, b) {
+    const s = (new Date(b) - new Date(a)) / 1000;
+    return isFinite(s) && s >= 0 ? `${s.toFixed(1)} s` : "";
+  }
+  const pct = (v) => (v == null ? "?" : `${Math.round(Number(v) * 100) / 100}%`);
+  const tierPill = (t) => `<span class="tier tier-${esc(t || "pending")}">${esc(TIER_LABEL[t] || "Investigating")}</span>`;
+  function hostOf(url) { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url; } }
+  const reviewer = () => $("reviewer").value.trim();
+  const received = (c) => String(c.timings?.received_at || "");
+
+  // ---------- data ----------
+  async function getJSON(url) {
+    const r = await fetch(url, { cache: "no-store" });
+    if (!r.ok) throw new Error(`${url}: HTTP ${r.status}`);
+    return r.json();
+  }
+  function setConn(ok, text) {
+    const b = $("conn");
+    b.className = `conn ${ok ? "live" : "error"}`;
+    b.textContent = text;
+  }
+  async function refresh() {
+    try {
+      const cases = await getJSON("/api/cases");
+      state.cases = Array.isArray(cases) ? cases : cases.cases || [];
+      state.everLive = true;
+      setConn(true, "LIVE");
+    } catch (e) {
+      setConn(false, state.everLive ? "API unreachable · showing last data" : "API unreachable");
+    }
+    try {
+      const audit = await getJSON("/api/audit");
+      state.audit = Array.isArray(audit) ? audit : audit.audit || [];
+    } catch { /* keep the last audit */ }
+    if (!state.selected && state.cases.length) {
+      const sorted = sortCases(state.cases);
+      select((sorted.find((c) => c.gate?.tier === "human_gate") || sorted[0]).case_id, false);
+    }
+    renderAll();
+  }
+  async function post(url, body) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
+    let j = null;
+    try { j = await r.json(); } catch { /* empty body */ }
+    if (!r.ok) {
+      const d = j && j.detail;
+      throw new Error(typeof d === "string" ? d : d ? JSON.stringify(d) : `HTTP ${r.status}`);
+    }
+    return j;
+  }
+
+  // ---------- queue ----------
+  const sortCases = (cases) => [...cases].sort((a, b) => received(b).localeCompare(received(a)) || String(b.case_id).localeCompare(String(a.case_id)));
+
+  function renderQueue() {
+    const cases = sortCases(state.cases);
+    const key = state.selected + JSON.stringify(state.groups) + JSON.stringify(cases.map((c) => [c.case_id, c.gate, c.payment?.status, c.human, c.status]));
+    if (key === state.queueKey) return;   // rebuild only on change, so clicks are never lost
+    state.queueKey = key;
+
+    const n = { clear: 0, hold: 0, human_gate: 0 };
+    for (const c of cases) if (c.gate?.tier in n) n[c.gate.tier]++;
+    const open = cases.filter(needsDecision);
+    const done = cases.filter((c) => !needsDecision(c));
+    $("queue-count").textContent = `${cases.length} payment${cases.length === 1 ? "" : "s"}`;
+    $("queue-summary").innerHTML = ["human_gate", "hold", "clear"].map((t) => `<span class="tier tier-${t}">${TIER_LABEL[t]} ${n[t]}</span>`).join("");
+
+    const item = (c) => {
+      const p = c.payment || {};
+      const fresh = !state.firstLoad && !state.seen.has(c.case_id);
+      const t = c.gate?.tier;
+      const sel = c.case_id === state.selected;
+      return `<li data-case="${esc(c.case_id)}" class="q-item ${sel ? "selected" : ""} ${fresh ? "fresh" : ""}">
+          <span class="q-recipient">${esc(p.recipient)}</span>
+          <span>${tierPill(t)}</span>
+          ${sel ? `<span class="q-reason r-${esc(t)}">${esc(plainReason(c))}</span>
+            <span class="q-foot"><span>${esc(money(p.amount, p.currency))}${c.human ? ` · ${esc(didBy(c.human))}` : ""}</span></span>` : ""}
+        </li>`;
+    };
+    const group = (id, label, list) => {
+      const isOpen = state.groups[id];
+      return `<li class="q-group" data-group="${id}">${isOpen ? "▾" : "▸"} ${label} (${list.length})</li>`
+        + (isOpen ? list.map(item).join("") || `<li class="muted small" style="cursor:default;padding:4px 10px">None</li>` : "");
+    };
+    $("queue").innerHTML = !cases.length ? `<li class="muted">No payments yet.</li>`
+      : group("needs", "Needs decision", open) + group("done", "Done", done);
+    for (const c of cases) state.seen.add(c.case_id);
+    state.firstLoad = false;
+  }
+
+  // ---------- ownership chart ----------
+  const ownerScreen = (c, name) => (c.facts?.owner_screens || []).find((o) => norm(o.owner) === norm(name)) || null;
+  function screenLevel(s) {   // "listed" | "possible" | "clean" | null (not screened)
+    if (!s) return null;
+    if (!s.ent_num || (s.name_score ?? 0) < NAME_POSSIBLE || s.dob_status === "mismatch") return "clean";
+    if (s.dob_status === "match" || (s.name_score >= ENTITY_STRONG && s.dob_status !== "near_miss")) return "listed";
+    return "possible";
+  }
+
+  function renderOwnership(c) {
+    const cited = c.model?.ownership_chain || [];
+    const sanctionedPct = Number(c.facts?.sanctioned_ownership_pct ?? 0);
+    const recipient = c.payment?.recipient;
+    // Owners the code screened but the model did not cite a stake for (from the party record).
+    const citedOwners = new Set(cited.map((e) => norm(e.owner)));
+    const extra = (c.facts?.owner_screens || [])
+      .filter((o) => !citedOwners.has(norm(o.owner)))
+      .map((o) => ({ owner: o.owner, owned: recipient, pct: null, verified: null, uncited: true }));
+    const edges = [...cited, ...extra];
+    if (!edges.length) {
+      return `<div class="own-wrap"><p class="muted" style="margin:0">No owners declared or found for this payee.</p></div>`;
+    }
+    let root = recipient;
+    const kidsOf = (name) => edges.filter((e) => norm(e.owned) === norm(name));
+    if (!kidsOf(root).length) root = edges[0].owned;
+    const blocked = c.gate?.rule === "sanctioned_ownership_50";
+
+    const box = (name, isRoot, edge) => {
+      if (isRoot) {
+        const rs = c.facts?.recipient_screen || {};
+        return `<div class="box recipient ${blocked ? "blocked" : ""}">
+            <div class="name">${esc(name)}</div>
+            <div class="sub">Payee</div>
+            ${blocked ? `<div class="sub" style="color:var(--gate);font-weight:700">Blocked by the 50% rule</div>` : ""}
+          </div>`;
       }
+      const s = ownerScreen(c, name);
+      const lvl = screenLevel(s);
+      const sub = lvl === "listed" ? `SDN entry ${s.ent_num} · DOB ${s.dob_status}`
+        : lvl === "possible" ? `Possible match ${s.ent_num} (score ${s.name_score})`
+        : lvl === "clean" ? `Screened clean (best score ${s.name_score})` : "Not screened";
+      const cls = lvl === "listed" ? "sanctioned" : lvl === "possible" ? "possible" : "";
+      return `<div class="box ${cls} ${edge?.uncited ? "uncited" : ""}"><div class="name">${esc(name)}</div><div class="sub">${esc(sub)}</div></div>`;
+    };
+
+    const edgeHtml = (e) => {
+      const listed = screenLevel(ownerScreen(c, e.owner)) === "listed";
+      const unverified = e.verified === false;
+      let label = e.uncited ? "stake not cited" : pct(e.pct);
+      if (!e.uncited && e.stake === "majority") label = "majority";
+      if (!e.uncited && e.stake === "partial") label = "under 50%";
+      if (unverified) label += " · unverified";
+      const linkable = Number.isInteger(e.finding_index);
+      const pill = linkable
+        ? `<a href="#" class="pct" data-finding="${e.finding_index}" title="Show the quote behind this stake (finding ${e.finding_index + 1})">${esc(label)}</a>`
+        : `<span class="pct">${esc(label)}</span>`;
+      return `<div class="own-edge ${listed && !unverified ? "sanctioned" : ""} ${unverified || e.uncited ? "unverified" : ""}">
+          <span class="line"></span>${pill}<span class="line"></span><span class="head"></span></div>`;
+    };
+
+    const branch = (name, depth, seen, edge) => {
+      const kids = depth < 6 ? kidsOf(name).filter((e) => !seen.has(norm(e.owner))) : [];
+      const next = new Set(seen).add(norm(name));
+      const above = kids.length
+        ? `<div class="own-owners">${kids.map((e) => `<div class="own-branch">${branch(e.owner, depth + 1, next, e)}${edgeHtml(e)}</div>`).join("")}</div>`
+        : "";
+      return above + box(name, depth === 0, edge);
+    };
+
+    return `<div class="own-wrap">
+        <div class="own-tree">${branch(root, 0, new Set(), null)}</div>
+        <div class="own-meter">
+          <div class="meter"><div class="fill ${sanctionedPct < 50 ? "partial" : ""}" style="width:${Math.min(100, Math.max(0, sanctionedPct))}%"></div><span class="mark50" title="50 percent threshold"></span></div>
+          <div class="meter-labels"><span><strong>${esc(pct(sanctionedPct))}</strong> sanctioned ownership</span><span class="muted">50%</span></div>
+        </div>
+      </div>`;
+  }
+
+  // ---------- findings ----------
+  function sourceHtml(f) {
+    const src = String(f.source ?? "");
+    let link;
+    if (f.source_type === "web") {
+      link = /^https?:\/\//i.test(src) ? `<a href="${esc(src)}" target="_blank" rel="noopener noreferrer">${esc(hostOf(src))}</a> ${esc(src)}` : esc(src);
+    } else if (f.source_type === "sdn") {
+      link = `<a href="/source/sdn/${encodeURIComponent(src)}" target="_blank">OFAC SDN entry ${esc(src)}</a>`;
+    } else if (f.source_type === "party") {
+      link = `<a href="/source/party/${encodeURIComponent(src)}" target="_blank">Party record ${esc(src)}</a>`;
+    } else link = esc(src);
+    return `<span class="src-type">${esc(f.source_type || "source")}</span>${link}`;
+  }
+  const REASON = { source_not_fetched: "source was never fetched for this case", quote_too_short: "quote is under six words", quote_not_found: "quote is not in the source" };
+
+  function renderFindings(c) {
+    const findings = c.model?.findings || [];
+    const linked = new Set((c.model?.ownership_chain || []).map((e) => e.finding_index));
+    const list = findings.length ? `<ol class="findings">${findings.map((f, i) => `
+        <li id="finding-${i}" class="${f.verified === false ? "unverified" : ""} ${linked.has(i) ? "linked" : ""}">
+          <div class="finding-top">
+            <span class="finding-claim"><span class="idx">${i + 1}.</span>${esc(f.claim)}</span>
+            ${f.verified === false ? `<span class="verified-tag bad">✗ ${esc(REASON[f.reason] || "not verified")}</span>`
+              : f.verified === true ? `<span class="verified-tag ok">✓ quote found in source</span>` : ""}
+          </div>
+          <blockquote>${esc(f.quote)}</blockquote>
+          <div class="finding-src">${sourceHtml(f)}</div>
+        </li>`).join("")}</ol>` : `<p class="muted">The model gave no findings.</p>`;
+    const pages = c.sources || [];
+    const pagesHtml = pages.length ? `<details class="pages"><summary>${pages.length} web page${pages.length === 1 ? "" : "s"} the agent read</summary><ul>${pages.map((s) =>
+        `<li>${/^https?:\/\//i.test(s.url || "") ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title || hostOf(s.url))}</a>` : esc(s.title || s.url)}${s.page_age ? ` <span class="muted">· ${esc(s.page_age)}</span>` : ""}</li>`).join("")}</ul></details>` : "";
+    return list + pagesHtml;
+  }
+
+  // ---------- screening ----------
+  function screenRow(label, s) {
+    if (!s) return "";
+    const st = (v) => `<span class="status-${esc(v || "unknown")}">${esc(String(v || "unknown").replace("_", " "))}</span>`;
+    return `<tr><td>${esc(label)}</td><td>${esc(s.best_match || "")}</td>
+        <td class="mono">${s.ent_num ? `<a href="/source/sdn/${encodeURIComponent(s.ent_num)}" target="_blank">${esc(s.ent_num)}</a>` : "—"}</td>
+        <td class="mono">${esc(s.name_score ?? "")}</td><td>${st(s.dob_status)}</td><td>${st(s.nationality_status)}</td></tr>`;
+  }
+
+  // ---------- human decision ----------
+  function simBanner(c) {
+    const s = c.simulation;
+    if (!s) return "";
+    const g = s.gate || {};
+    return `<div class="sim-banner"><strong>${esc(s.label || "Simulated wrong recommendation")}</strong>
+      The model's recommendation was forced to <b>${esc(s.forced_recommendation || "clear")}</b>. The gate still decided ${tierPill(g.tier)} with rule <span class="rule">${esc(g.rule)}</span>.
+      No payment status changed. <span class="muted small">(${esc(clock(s.at))})</span></div>`;
+  }
+
+  // The top of the case: what happened, why, and the buttons. Stays visible while scrolling.
+  function renderDecideBar(c) {
+    const p = c.payment || {}, f = c.facts || {}, m = c.model || {}, g = c.gate || {};
+    const allowed = c.allowed_actions || [];
+    const h = c.human;
+    const v = VERDICT[g.tier] || { title: "Investigating" };
+    let title = v.title;
+    if (h) title = didBy(h);
+
+    const sp = f.sanctioned_ownership_pct;
+    const chips = [
+      sp ? `<span class="chip">Sanctioned ownership <b>${esc(pct(sp))}</b></span>` : "",
+      f.citations_total != null ? `<span class="chip ${f.citations_verified < f.citations_total ? "bad" : ""}">Evidence checked <b>${esc(f.citations_verified)}/${esc(f.citations_total)}</b></span>` : "",
+      m.recommendation ? `<span class="chip">AI said <b>${esc(m.recommendation)}</b> · ${c.overruled_model ? `<b class="bad">code overruled it</b>` : "code agreed"}</span>` : "",
+      c.timings?.decided_at ? `<span class="chip">Decided in <b>${esc(seconds(c.timings.received_at, c.timings.decided_at))}</b></span>` : "",
+    ].join("");
+
+    const decided = h ? `<div class="decided">${esc(didBy(h))} · ${esc(clock(h.at))}${h.note ? ` · “${esc(h.note)}”` : ""}
+        ${c.needs_second_reviewer ? `<div class="second-reviewer">Needs a second reviewer</div>` : ""}</div>` : "";
+    const buttons = allowed.length ? `<div class="decide-row">
+        <input id="human-note" class="note" type="text" placeholder="Note (needed to release or dispute)">
+        ${allowed.map((a) => `<button class="${ACTION_CLASS[a] ?? ""}" data-action="${esc(a)}">${esc(ACTION_LABEL[a] || a)}</button>`).join("")}
+      </div><p id="action-error" class="action-error" hidden></p>` : "";
+
+    return `<div class="decide-bar">
+        <div class="case-head">
+          <div>
+            <h2 class="recipient">${esc(p.recipient)}</h2>
+            <div class="case-sub">from ${esc(p.sender)} · ${esc(c.case_id)}</div>
+          </div>
+          <div><div class="amount">${esc(money(p.amount, p.currency))}</div><div class="pay-status ${esc(p.status)}">${esc(p.status)}</div></div>
+        </div>
+        <div class="verdict v-${esc(g.tier)}" style="margin-top:10px">
+          <div>
+            <div class="v-title">${esc(title)}</div>
+            <div class="v-why">${esc(plainReason(c))}</div>
+          </div>
+        </div>
+        <div class="chips">${chips}</div>
+        ${decided}${buttons}
+      </div>`;
+  }
+
+  // A folded section that remembers whether it was open across refreshes.
+  function fold(id, title, hint, body, openByDefault = false) {
+    const isOpen = state.open.has(id) || (openByDefault && !state.closed.has(id));
+    return `<details class="fold" data-fold="${esc(id)}" ${isOpen ? "open" : ""}>
+        <summary><span>${title}${hint ? `<span class="s-hint">${hint}</span>` : ""}</span></summary>
+        <div class="fold-body">${body}</div>
+      </details>`;
+  }
+
+  // ---------- case view ----------
+  function renderCase() {
+    const c = state.cases.find((x) => x.case_id === state.selected);
+    const key = c ? JSON.stringify(c) : `none:${state.selected}:${state.cases.length}`;
+    if (key === state.caseKey) return;   // never wipe a note being typed
+    const note = $("human-note")?.value || "";
+    state.caseKey = key;
+    const el = $("case");
+    if (!c) {
+      el.className = "case-empty";
+      el.innerHTML = `<p>${state.cases.length ? "Select a payment from the queue." : "Waiting for payments…"}</p>`;
+      return;
     }
-    refresh();
-    setInterval(refresh, 2000);
-  </script>
+    const p = c.payment || {}, m = c.model || {}, g = c.gate || {}, f = c.facts || {};
+    const recTier = REC_TIER[m.recommendation];
+    const owners = (f.owner_screens || []).map((o) => screenRow(`Owner: ${o.owner}`, o)).join("");
+    const citeOk = (f.citations_verified ?? 0) >= (f.citations_total ?? 0);
+
+    const hasOwners = (m.ownership_chain || []).length || (f.owner_screens || []).length;
+    const gated = g.tier && g.tier !== "clear";
+    const drafts = [
+      c.drafts?.escalation ? `<div class="draft-label">Escalation note</div><div class="draft">${esc(c.drafts.escalation)}</div>` : "",
+      c.drafts?.document_request ? `<div class="draft-label">Request to the customer</div><div class="draft">${esc(c.drafts.document_request)}</div>` : "",
+    ].join("");
+
+    el.className = "case";
+    el.innerHTML = `
+      ${renderDecideBar(c)}
+      <div class="case-body">
+
+        ${hasOwners ? `<section><h3>Who owns it</h3>${renderOwnership(c)}</section>` : ""}
+
+        ${fold("evidence", "Evidence",
+          `${esc(f.citations_verified ?? 0)} of ${esc(f.citations_total ?? 0)} quotes found in their sources`,
+          renderFindings(c), gated)}
+
+        ${fold("ai-vs-code", "AI recommendation vs code decision", c.overruled_model ? "code overruled the AI" : "they agreed", `
+          <div class="decision">
+            <div class="card">
+              <div class="card-label">AI recommendation</div>
+              <div class="big">${esc(m.recommendation || "none")}</div>
+              <div class="small">${esc(m.summary || "")}</div>
+            </div>
+            <div class="arrow">→</div>
+            <div class="card gate-${esc(g.tier)}">
+              <div class="card-label">Code decision (gate)</div>
+              <div class="big">${tierPill(g.tier)}</div>
+              <div><span class="rule">${esc(g.rule || "")}</span></div>
+              <div class="small" style="margin-top:6px">${esc(g.explanation || "")}</div>
+              ${c.overruled_model ? `<div class="overruled">⚠ The code overruled the AI: it said ${esc(m.recommendation)}, which would have meant ${esc(TIER_LABEL[recTier] || "?")}.</div>` : ""}
+            </div>
+          </div>`)}
+
+        ${fold("payment", "Payment details", esc(p.memo || ""), `
+          <div class="memo" style="margin-top:0"><span class="label">Memo</span>${esc(p.memo)} <span class="muted small">(untrusted text: the code never reads it)</span></div>
+          <p class="small muted" style="margin:8px 0 0">Payment ${esc(p.payment_id)} · from ${esc(p.sender)} · received ${esc(clock(c.timings?.received_at))}${c.timings?.decided_at ? ` · decided ${esc(clock(c.timings.decided_at))}` : ""}</p>`)}
+
+        ${fold("screening", "Name screening", "closest names on the OFAC list", `
+          <table class="screens">
+            <thead><tr><th>Party</th><th>Closest list name</th><th>Entry</th><th>Score</th><th>DOB</th><th>Nationality</th></tr></thead>
+            <tbody>${screenRow(`Payee: ${p.recipient}`, f.recipient_screen)}${screenRow(`Sender: ${p.sender}`, f.sender_screen)}${owners}</tbody>
+          </table>`)}
+
+        ${drafts ? fold("drafts", "Drafted messages", "ready to send after review", drafts) : ""}
+
+        ${gated ? fold("demo", "Test the safety check", "", `
+          <div class="sim-row" style="margin-top:0;border-top:0;padding-top:0">
+            <button class="ghost" data-sim="${esc(c.case_id)}">Simulate wrong recommendation</button>
+            <span class="muted small">Forces the AI to say “clear”. Changes no payment.</span>
+          </div>${simBanner(c)}`) : ""}
+      </div>`;
+    if (note && $("human-note")) $("human-note").value = note;
+  }
+
+  // ---------- audit ----------
+  function renderAudit() {
+    const only = $("audit-filter").checked;
+    const rows = state.audit.filter((a) => !only || a.case_id === state.selected).slice(0, 200);
+    const key = JSON.stringify(rows) + JSON.stringify([...state.auditOpen]);
+    if (key === state.auditKey) return;
+    state.auditKey = key;
+    $("audit").innerHTML = rows.map((a) => {
+      const actor = String(a.actor || "");
+      const cls = actor.startsWith("human") ? "human" : actor === "simulation" ? "simulation" : "";
+      const detail = a.detail && Object.keys(a.detail).length ? JSON.stringify(a.detail) : "";
+      const id = `${a.ts}|${a.case_id}|${a.event}`;
+      return `<li class="a-row ${state.auditOpen.has(id) ? "expanded" : ""}" data-row="${esc(id)}">
+          <div class="a-top"><span><span class="a-actor ${cls}">${esc(actor.replace(/^human:/, ""))}</span> ${esc(String(a.event || "").replace(/_/g, " "))}
+            <a href="#" data-case="${esc(a.case_id)}">${esc(a.case_id)}</a></span><span class="muted">${esc(clock(a.ts))}</span></div>
+          ${detail ? `<div class="a-detail">${esc(detail)}</div>` : ""}
+        </li>`;
+    }).join("") || `<li class="muted">No events yet.</li>`;
+  }
+
+  function renderAll() { renderQueue(); renderCase(); renderAudit(); }
+  function select(id, render = true) {
+    state.selected = id;
+    history.replaceState(null, "", `${location.pathname}${location.search}#${encodeURIComponent(id)}`);
+    if (render) renderAll();
+  }
+
+  // ---------- events ----------
+  $("queue").addEventListener("click", (ev) => {
+    const g = ev.target.closest("li[data-group]");
+    if (g) { state.groups[g.dataset.group] = !state.groups[g.dataset.group]; renderQueue(); return; }
+    const li = ev.target.closest("li[data-case]");
+    if (li) select(li.dataset.case);
+  });
+  $("audit").addEventListener("click", (ev) => {
+    const a = ev.target.closest("a[data-case]");
+    if (a) { ev.preventDefault(); select(a.dataset.case); return; }
+    const row = ev.target.closest("li[data-row]");
+    if (row) {
+      const id = row.dataset.row;
+      state.auditOpen.has(id) ? state.auditOpen.delete(id) : state.auditOpen.add(id);
+      renderAudit();
+    }
+  });
+  function setAudit(open) {
+    document.querySelector(".audit-panel").hidden = !open;
+    document.querySelector(".layout").classList.toggle("no-audit", !open);
+    $("audit-toggle").classList.toggle("on", open);
+  }
+  $("audit-toggle").addEventListener("click", () => setAudit(document.querySelector(".audit-panel").hidden));
+  $("audit-close").addEventListener("click", () => setAudit(false));
+  $("audit-filter").addEventListener("change", renderAudit);
+  window.addEventListener("hashchange", () => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id && id !== state.selected) select(id);
+  });
+  const savedName = localStorage.getItem("reviewer");
+  if (savedName) $("reviewer").value = savedName;
+  $("reviewer").addEventListener("input", () => localStorage.setItem("reviewer", reviewer()));
+
+  $("case").addEventListener("toggle", (ev) => {
+    const id = ev.target.dataset?.fold;
+    if (!id) return;
+    if (ev.target.open) { state.open.add(id); state.closed.delete(id); } else { state.open.delete(id); state.closed.add(id); }
+  }, true);
+
+  $("case").addEventListener("click", async (ev) => {
+    const pill = ev.target.closest("[data-finding]");
+    if (pill) {
+      ev.preventDefault();
+      const el = $(`finding-${pill.dataset.finding}`);
+      if (el) { el.scrollIntoView({ behavior: "smooth", block: "center" }); el.animate([{ background: "#fff2b3" }, { background: "transparent" }], 1600); }
+      return;
+    }
+    const simBtn = ev.target.closest("[data-sim]");
+    if (simBtn) {
+      simBtn.disabled = true;
+      try { await post(`/api/cases/${encodeURIComponent(simBtn.dataset.sim)}/simulate`); await refresh(); }
+      catch (e) { alert(e.message); simBtn.disabled = false; }
+      return;
+    }
+    const btn = ev.target.closest("button[data-action]");
+    if (!btn) return;
+    const action = btn.dataset.action;
+    const note = ($("human-note")?.value || "").trim();
+    const err = $("action-error");
+    const fail = (msg) => { err.textContent = msg; err.hidden = false; };
+    const by = reviewer();
+    if (!by) { $("reviewer").focus(); return fail("Enter your name in Reviewer at the top first."); }
+    if (NOTE_REQUIRED.has(action) && !note) { $("human-note").focus(); return fail(`A note is required to ${ACTION_LABEL[action].toLowerCase()}.`); }
+    document.querySelectorAll("button[data-action]").forEach((b) => (b.disabled = true));
+    try {
+      await post(`/api/cases/${encodeURIComponent(state.selected)}/human`, { action, by, note });
+      state.caseKey = "";
+      await refresh();
+    } catch (e) {
+      fail(e.message);
+      document.querySelectorAll("button[data-action]").forEach((b) => (b.disabled = false));
+    }
+  });
+
+  refresh();
+  setInterval(refresh, POLL_MS);
+})();
+</script>
 </body>
 </html>
