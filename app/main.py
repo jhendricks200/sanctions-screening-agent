@@ -68,6 +68,13 @@ def page(request: Request):
     return templates.TemplateResponse(request, "index.html", {"strictness": level})
 
 
+@app.get("/redesign", response_class=HTMLResponse)
+def redesign_page(request: Request):
+    """The redesigned dashboard, kept beside the original so the two can be compared."""
+    level = config.STRICTNESS if config.STRICTNESS in gate.LEVELS else "strict"
+    return templates.TemplateResponse(request, "redesign.html", {"strictness": level})
+
+
 @app.get("/api/cases")
 def list_cases():
     return [_public(c) for c in db.cases().find().sort("case_id", DESCENDING)]
