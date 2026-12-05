@@ -39,7 +39,7 @@ We ran fifteen test payments once each: five that should clear, two that should 
 | Correct decisions | 15 of 15 | 15 of 15 |
 | Unsafe clearances | 0 | 0 |
 | Unnecessary escalations | 0 | 0 |
-| Citation validity | 44 of 44 quotes verified in code | |
+| Citation validity | 43 of 43 quotes verified in code | |
 | Resolved with no human | | 5 of 15 |
 
 The model made no mistakes on this set, so the two columns are the same and the table by itself does not show what the gate adds. To test the gate we ran a second pass: for each of the ten cases that should not clear, we replaced the model's recommendation with "clear" and kept the real facts.

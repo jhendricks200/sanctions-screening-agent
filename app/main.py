@@ -64,7 +64,8 @@ def _case(case_id: str) -> dict:
 
 @app.get("/", response_class=HTMLResponse)
 def page(request: Request):
-    return templates.TemplateResponse(request, "index.html")
+    level = config.STRICTNESS if config.STRICTNESS in gate.LEVELS else "strict"
+    return templates.TemplateResponse(request, "index.html", {"strictness": level})
 
 
 @app.get("/api/cases")

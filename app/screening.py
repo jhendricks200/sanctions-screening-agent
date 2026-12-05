@@ -56,7 +56,8 @@ def dob_status(party_dob: str | None, list_dobs: list[str]) -> str:
 
 
 def nationality_status(party_nat: str | None, list_nats: list[str]) -> str:
-    """A mismatch alone never clears anyone; the gate does not use it to clear."""
+    """A mismatch alone never clears anyone. The gate reads it only at STRICTNESS=loose, and only
+    for a close name match that has no date of birth to compare."""
     if not party_nat or not list_nats:
         return "unknown"
     wanted = party_nat.strip().casefold()

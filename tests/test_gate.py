@@ -333,3 +333,98 @@ def test_8_linked_prior_case_names_the_link():
     out = decide(f)
     assert (out["tier"], out["rule"]) == ("hold", "linked_prior_case")
     assert "Matthias Oberlin appears in C-0009" in out["explanation"]
+
+
+# --- strictness: only the uncertain zone moves --------------------------------
+# Written before the setting existed. A close name match is a score at or above NAME_POSSIBLE.
+
+LEVELS = ("strict", "standard", "loose")
+
+
+def ncand(score, dob, nat, type="individual"):
+    return {**cand(score, dob, type), "nationality_status": nat}
+
+
+def person(candidate, **kw):
+    return facts(screens=[screen("recipient", "Ivan Petrov", candidate), screen("sender", "Sender Co", cand(30))], **kw)
+
+
+def at(f, level):
+    out = decide(f, strictness=level)
+    return out["tier"], out["rule"]
+
+
+def test_strictness_standard_is_the_default():
+    for f in (person(ncand(88, "unknown", "mismatch")), person(ncand(88, "mismatch", "match")), facts(), {}):
+        assert (decide(f)["tier"], decide(f)["rule"]) == at(f, "standard")
+    assert decide(facts())["strictness"] == "standard"
+
+
+def test_strictness_loose_clears_no_dob_when_country_clearly_differs():
+    f = person(ncand(88, "unknown", "mismatch"))
+    assert at(f, "standard") == ("hold", "identity_unresolved")
+    assert at(f, "strict") == ("hold", "identity_unresolved")
+    assert at(f, "loose") == ("clear", "clear")
+    assert "loose" in decide(f, strictness="loose")["explanation"]
+
+
+def test_strictness_loose_still_holds_when_country_is_same_or_unknown():
+    for nat in ("match", "unknown"):
+        assert at(person(ncand(88, "unknown", nat)), "loose") == ("hold", "identity_unresolved")
+
+
+def test_strictness_loose_needs_every_close_match_to_differ():
+    f = facts(screens=[screen("recipient", "Ivan Petrov", ncand(88, "unknown", "mismatch"), ncand(80, "unknown", "unknown")),
+                       screen("sender", "Sender Co", cand(30))])
+    assert at(f, "loose") == ("hold", "identity_unresolved")
+
+
+def test_strictness_loose_does_not_skip_a_linked_prior_case():
+    assert at(person(ncand(88, "unknown", "mismatch"), linked=True), "loose") == ("hold", "linked_prior_case")
+
+
+def test_strictness_strict_holds_dob_mismatch_in_the_same_country():
+    f = person(ncand(88, "mismatch", "match"))
+    assert at(f, "standard") == ("clear", "clear")
+    assert at(f, "loose") == ("clear", "clear")
+    assert at(f, "strict") == ("hold", "identity_unresolved")
+    assert "strict" in decide(f, strictness="strict")["explanation"]
+
+
+def test_strictness_strict_still_clears_dob_mismatch_elsewhere():
+    for nat in ("mismatch", "unknown"):
+        assert at(person(ncand(88, "mismatch", nat)), "strict") == ("clear", "clear")
+
+
+def test_strictness_never_moves_the_fixed_rules():
+    listed_owner = screen("owner", "Ivan Petrov", ncand(95, "unknown", "mismatch"))
+    fixed = {
+        ("human_gate", "strong_identity_match"): person(ncand(88, "match", "mismatch")),
+        ("human_gate", "sanctioned_ownership_50"): facts(screens=clean_payee(listed_owner), ownership=[own("Ivan Petrov", PAYEE, 60)]),
+        ("human_gate", "citation_failed"): person(ncand(88, "unknown", "mismatch"), citations=[OK, BAD]),
+        ("human_gate", "near_miss_dob"): person(ncand(88, "near_miss", "mismatch")),
+        ("hold", "sanctioned_ownership_partial"): facts(screens=clean_payee(listed_owner), ownership=[own("Ivan Petrov", PAYEE, 30)]),
+        ("hold", "ownership_unverified"): facts(screens=clean_payee(listed_owner), ownership=[own("Ivan Petrov", PAYEE, 60, verified=False)]),
+        ("hold", "default_hold"): {},
+    }
+    for expected, f in fixed.items():
+        for level in LEVELS:
+            assert at(f, level) == expected, (expected, level)
+
+
+def test_strictness_does_not_loosen_entities():
+    f = facts(screens=[screen("recipient", PAYEE, ncand(96, "unknown", "mismatch", type="entity")), screen("sender", "Sender Co", cand(30))])
+    for level in LEVELS:
+        assert at(f, level) == ("human_gate", "strong_identity_match")
+
+
+def test_strictness_unknown_value_is_treated_as_strict():
+    out = decide(person(ncand(88, "mismatch", "match")), strictness="relaxed")
+    assert (out["rule"], out["strictness"]) == ("identity_unresolved", "strict")
+
+
+def test_strictness_is_named_in_every_explanation():
+    for level in LEVELS:
+        for f in (facts(), person(ncand(88, "match", "match")), {}):
+            out = decide(f, strictness=level)
+            assert out["strictness"] == level and f"Strictness: {level}" in out["explanation"]

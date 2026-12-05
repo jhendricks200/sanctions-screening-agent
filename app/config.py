@@ -20,6 +20,8 @@ NAME_POSSIBLE = int(os.getenv("NAME_POSSIBLE", "75"))
 ENTITY_STRONG = int(os.getenv("ENTITY_STRONG", "95"))
 SCREEN_BACKEND = os.getenv("SCREEN_BACKEND", "atlas")  # atlas | memory: where fuzzy name candidates come from
 CASE_MEMORY = os.getenv("CASE_MEMORY", "on")  # on | off: Cognee memory of held cases (M4)
+# strict | standard | loose: moves only the gate's uncertain zone (close name, no date-of-birth match)
+STRICTNESS = os.getenv("STRICTNESS", "standard").strip().lower()
 WORKER_PARALLEL = int(os.getenv("WORKER_PARALLEL", "3"))  # payments the worker processes at once
 RESEND_API_KEY = os.getenv("RESEND_API_KEY", "")
 # Resend's test sender delivers only to the account owner's own address, until a domain is verified.
