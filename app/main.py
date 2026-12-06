@@ -9,7 +9,7 @@ from uuid import uuid4
 import httpx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.templating import Jinja2Templates
 from pydantic import BaseModel
 from pymongo import DESCENDING
@@ -314,6 +314,39 @@ def risk_rerun(body: RiskChoice):
         _risk["selected"], _risk["selected_dataset"], _risk["last_run"] = profile["id"], dataset, run
         _risk["history"] = ([{k: v for k, v in run.items() if k != "results"}] + _risk["history"])[:20]
         return run
+
+
+# ---------- ownership tracer, served by this same app under /ownership/ ----------
+_tracer = None
+
+
+def _tracer_get(path: str) -> tuple[int, object, str]:
+    """Run one GET through ownership/server.py's handler without its own HTTP server."""
+    global _tracer
+    if _tracer is None:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("ownership_server", config.ROOT / "ownership" / "server.py")
+        _tracer = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(_tracer)
+    handler = _tracer.Handler.__new__(_tracer.Handler)
+    handler.path = path
+    out = {}
+    handler.send = lambda status, body, ctype="application/json": out.update(status=status, body=body, ctype=ctype)
+    handler.do_GET()
+    return out["status"], out["body"], out["ctype"]
+
+
+@app.get("/ownership")
+def ownership_root():
+    return RedirectResponse("/ownership/")
+
+
+@app.get("/ownership/{rest:path}")
+def ownership(rest: str, request: Request):
+    query = f"?{request.url.query}" if request.url.query else ""
+    status, body, ctype = _tracer_get("/" + rest + query)
+    content = body if isinstance(body, bytes) else json.dumps(body).encode()
+    return Response(content, status_code=status, media_type=ctype, headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/audit")

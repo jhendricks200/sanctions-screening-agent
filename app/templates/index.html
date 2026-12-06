@@ -551,7 +551,7 @@
         <p>Trace who owns a payee and see what changes a payment decision.</p>
         <div class="landing-actions">
           <a class="launch" href="#dashboard">Open dashboard <span aria-hidden="true">&rarr;</span></a>
-          <a class="ownership-launch" id="ownership-link" href="http://localhost:8001/">Who owns this company? <span aria-hidden="true">&rarr;</span></a>
+          <a class="ownership-launch" id="ownership-link" href="/ownership/">Who owns this company? <span aria-hidden="true">&rarr;</span></a>
         </div>
       </div>
       <section class="screening-scene" aria-label="Interactive sample payments">
@@ -571,12 +571,6 @@
       </section>
     </div>
   </section>
-  <script>
-    (() => {
-      const h = location.hostname;
-      if (h === "localhost" || h === "127.0.0.1") document.getElementById("ownership-link").href = `${location.protocol}//${h}:8001/`;
-    })();
-  </script>
   <header class="topbar" hidden>
     <h1><a class="home-link" href="#">Sanctions investigator</a></h1>
     <div class="topbar-right">
