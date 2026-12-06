@@ -13,7 +13,7 @@
      4. Evidence comes before the AI's suggestion, and the decision buttons carry equal weight, so the
         page does not nudge the reviewer toward agreeing with the model (automation bias).
      5. Text pairs meet 4.5:1 and status shapes meet 3:1 against their background. -->
-<html lang="en">
+<html lang="en" data-colors="navy">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,6 +32,17 @@
     --display: var(--sans);
     --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
     color-scheme: light;
+  }
+  :root[data-colors="navy"] {
+    --canvas: #f3f5f9; --sheet: #ffffff; --sunk: #eef1f6; --line: #d9dfe8; --line-strong: #7a8699;
+    --ink: #0f1b2d; --ink-soft: #4c5a70; --stop: #b3261e; --stop-tint: #fdecea; --hold: #7f5600; --hold-fill: #bd7d0a;
+    --hold-tint: #fcf1d8; --clear: #0b6b5f; --clear-tint: #e0f2ef; --link: #1a56c4; --link-tint: #e6eefb;
+  }
+  :root[data-colors="navy"] :is(.bar, .queue) {
+    --canvas: #0f2140; --sheet: #1a3058; --sunk: #172a4d; --line: #2a4370; --line-strong: #7f95b8;
+    --ink: #f1f5fb; --ink-soft: #b3c1d8; --stop: #ff8a7d; --stop-tint: #4a2230; --hold: #f3bd6a; --hold-fill: #eba83f;
+    --hold-tint: #3d3320; --clear: #6fd6c8; --clear-tint: #17403f; --link: #9dc0ff; --link-tint: #1f3866;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
