@@ -12,27 +12,16 @@
      3. Cleared payments are plain text with no badge, because they ask nothing of the reviewer.
      4. Evidence comes before the AI's suggestion, and the decision buttons carry equal weight, so the
         page does not nudge the reviewer toward agreeing with the model (automation bias).
-     5. Text pairs meet 4.5:1 and status shapes meet 3:1 against their background, in every palette. -->
+     5. Text pairs meet 4.5:1 and status shapes meet 3:1 against their background. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sanctions investigator</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&family=Public+Sans:wght@400;500;600;700&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&display=swap" rel="stylesheet">
-<script>
-  // Colours and typeface are switchable while the look is being chosen. Set before first paint.
-  (() => {
-    const q = new URLSearchParams(location.search), r = document.documentElement;
-    r.dataset.colors = q.get("colors") || localStorage.getItem("look-colors") || "neutral";
-    r.dataset.font = q.get("font") || localStorage.getItem("look-font") || "system";
-  })();
-</script>
 <style>
-  /* Three palettes on the same roles. Warm hues ask for action, the resting state stays quiet.
+  /* Warm hues ask for action, the resting state stays quiet.
      Every text pair is 4.5:1 or better and every status shape is 3:1 or better on its background. */
-  :root {   /* neutral: warm grey paper, black ink */
+  :root {   /* warm grey paper, black ink */
     --canvas: #f4f4f1; --sheet: #ffffff; --sunk: #ebebe6; --line: #dcdcd5; --line-strong: #85857c;
     --ink: #1a1c1f; --ink-soft: #5c6066;
     --stop: #b42318; --stop-tint: #fdecea;
@@ -44,78 +33,6 @@
     --mono: ui-monospace, "SF Mono", "SFMono-Regular", Menlo, Consolas, monospace;
     color-scheme: light;
   }
-  :root[data-colors="slate"] {   /* cool grey, blue links */
-    --canvas: #f2f4f8; --sheet: #ffffff; --sunk: #e5e9f0; --line: #d5dae3; --line-strong: #7b8494;
-    --ink: #121619; --ink-soft: #525a66;
-    --stop: #c8201f; --stop-tint: #fdebea;
-    --hold: #7d5a00; --hold-fill: #b97f00; --hold-tint: #fcf2d6;
-    --clear: #00706c; --clear-tint: #dff3f1;
-    --link: #0f5bd8; --link-tint: #e5eefc;
-  }
-  :root[data-colors="night"] {   /* dark slate for long shifts */
-    --canvas: #0f1620; --sheet: #161f2c; --sunk: #1f2a3a; --line: #2c3a4e; --line-strong: #6b7f99;
-    --ink: #e8edf4; --ink-soft: #a3b1c4;
-    --stop: #ff8073; --stop-tint: #3a1d1f;
-    --hold: #f0b860; --hold-fill: #e6a23c; --hold-tint: #3a2c14;
-    --clear: #5fd0c5; --clear-tint: #12332f;
-    --link: #8ab4ff; --link-tint: #1b2c4a;
-    color-scheme: dark;
-  }
-  /* ink: stark white and black, cobalt links */
-  :root[data-colors="ink"] {
-    --canvas: #fafafa; --sheet: #ffffff; --sunk: #f0f0f0; --line: #e2e2e2; --line-strong: #808080;
-    --ink: #0a0a0a; --ink-soft: #555555; --stop: #c1121f; --stop-tint: #fdebec; --hold: #855400; --hold-fill: #c47a00;
-    --hold-tint: #fdf0d5; --clear: #18653f; --clear-tint: #e7f3ec; --link: #1438d6; --link-tint: #e8ecfd;
-  }
-  /* navy: white case file, navy top bar and queue */
-  :root[data-colors="navy"] {
-    --canvas: #f3f5f9; --sheet: #ffffff; --sunk: #eef1f6; --line: #d9dfe8; --line-strong: #7a8699;
-    --ink: #0f1b2d; --ink-soft: #4c5a70; --stop: #b3261e; --stop-tint: #fdecea; --hold: #7f5600; --hold-fill: #bd7d0a;
-    --hold-tint: #fcf1d8; --clear: #0b6b5f; --clear-tint: #e0f2ef; --link: #1a56c4; --link-tint: #e6eefb;
-  }
-  :root[data-colors="navy"] :is(.bar, .queue) {
-    --canvas: #0f2140; --sheet: #1a3058; --sunk: #172a4d; --line: #2a4370; --line-strong: #7f95b8;
-    --ink: #f1f5fb; --ink-soft: #b3c1d8; --stop: #ff8a7d; --stop-tint: #4a2230; --hold: #f3bd6a; --hold-fill: #eba83f;
-    --hold-tint: #3d3320; --clear: #6fd6c8; --clear-tint: #17403f; --link: #9dc0ff; --link-tint: #1f3866;
-    color-scheme: dark;
-  }
-  /* forest: ivory case file, deep green top bar and queue */
-  :root[data-colors="forest"] {
-    --canvas: #f5f2e8; --sheet: #fffdf8; --sunk: #f1eee4; --line: #dfdacb; --line-strong: #857f6c;
-    --ink: #1a2019; --ink-soft: #565c50; --stop: #a8261c; --stop-tint: #fbe9e4; --hold: #7c5400; --hold-fill: #b87a10;
-    --hold-tint: #f8edcf; --clear: #1f5f3f; --clear-tint: #e3efe3; --link: #1b4f7a; --link-tint: #e4edf3;
-  }
-  :root[data-colors="forest"] :is(.bar, .queue) {
-    --canvas: #14342a; --sheet: #1f4638; --sunk: #1a3e31; --line: #2e5a49; --line-strong: #86a596;
-    --ink: #f3f1e7; --ink-soft: #b9c8bd; --stop: #ff9484; --stop-tint: #4a2a24; --hold: #f0c06d; --hold-fill: #e8ab45;
-    --hold-tint: #3f3a1e; --clear: #8fd9b6; --clear-tint: #1d4a3a; --link: #a9d4c0; --link-tint: #245041;
-    color-scheme: dark;
-  }
-  /* parchment: warm paper, sepia ink */
-  :root[data-colors="parchment"] {
-    --canvas: #f3ecdd; --sheet: #fbf7ee; --sunk: #ebe3d0; --line: #d9cfb8; --line-strong: #8a7d63;
-    --ink: #2a2118; --ink-soft: #62574a; --stop: #9e2a1c; --stop-tint: #f6e0d6; --hold: #765000; --hold-fill: #b0760f;
-    --hold-tint: #f3e3bb; --clear: #2b5c45; --clear-tint: #dfe9d8; --link: #1f4a7a; --link-tint: #dfe6ea;
-  }
-  /* graphite: neutral dark, no blue cast */
-  :root[data-colors="graphite"] {
-    --canvas: #141414; --sheet: #1c1c1e; --sunk: #262629; --line: #333338; --line-strong: #7a7a85;
-    --ink: #ededed; --ink-soft: #a8a8b0; --stop: #ff7b6e; --stop-tint: #3b1c1a; --hold: #f2b84b; --hold-fill: #e8a530;
-    --hold-tint: #382a10; --clear: #6fcf97; --clear-tint: #14301f; --link: #9ab8ff; --link-tint: #1c2740;
-    color-scheme: dark;
-  }
-  :root[data-colors="mint"] {   /* the first attempt, kept for comparison */
-    --canvas: oklch(0.955 0.012 200); --sheet: oklch(0.992 0.003 200); --sunk: oklch(0.925 0.014 205);
-    --line: oklch(0.87 0.015 215); --line-strong: oklch(0.62 0.03 235);
-    --ink: oklch(0.24 0.035 255); --ink-soft: oklch(0.46 0.03 245);
-    --stop: oklch(0.50 0.19 27); --stop-tint: oklch(0.95 0.024 27);
-    --hold: oklch(0.45 0.10 65); --hold-fill: oklch(0.63 0.14 64); --hold-tint: oklch(0.955 0.045 88);
-    --clear: oklch(0.45 0.072 195); --clear-tint: oklch(0.95 0.025 195);
-    --link: oklch(0.44 0.14 262); --link-tint: oklch(0.94 0.026 262);
-  }
-  :root[data-font="plex"] { --sans: "IBM Plex Sans", system-ui, sans-serif; --mono: "IBM Plex Mono", ui-monospace, monospace; }
-  :root[data-font="public"] { --sans: "Public Sans", system-ui, sans-serif; }
-  :root[data-font="serif"] { --display: "Source Serif 4", Georgia, serif; }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; }
   body { font: 500 15px/1.5 var(--sans); color: var(--ink); background: var(--canvas); display: grid; grid-template-rows: auto minmax(0, 1fr); }
@@ -152,8 +69,6 @@
   .field::placeholder { color: var(--ink-soft); opacity: 1; }
   .field { padding: 6px 10px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--sheet); }
   .reviewer .field { width: 150px; }
-  .look { display: flex; align-items: center; gap: 6px; color: var(--ink-soft); }
-  .look select { font: inherit; color: var(--ink); padding: 4px 6px; border: 1px solid var(--line-strong); border-radius: 6px; background: var(--sheet); }
   .quiet { background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 10px; cursor: pointer; color: var(--ink-soft); }
   .quiet:hover, .quiet[aria-expanded="true"] { background: var(--sunk); color: var(--ink); }
 
@@ -378,12 +293,6 @@
   <header class="bar">
     <h1>Sanctions investigator</h1>
     <div class="bar-right">
-      <label class="look">Colours <select id="look-colors">
-        <option value="neutral">Neutral</option><option value="slate">Slate</option><option value="ink">Ink</option><option value="navy">Navy</option><option value="forest">Forest</option><option value="parchment">Parchment</option><option value="night">Night</option><option value="graphite">Graphite</option><option value="mint">Mint (first try)</option>
-      </select></label>
-      <label class="look">Font <select id="look-font">
-        <option value="system">System</option><option value="plex">IBM Plex</option><option value="public">Public Sans</option><option value="serif">Serif names</option>
-      </select></label>
       <span class="soft" title="How the gate treats a close name match with no date-of-birth match">Gate strictness: {{ strictness }}</span>
       <span id="conn" class="conn" role="status">Connecting</span>
       <button id="audit-toggle" class="quiet" aria-expanded="false" aria-controls="audit-drawer">Audit log</button>
@@ -914,11 +823,6 @@
     const id = decodeURIComponent(location.hash.slice(1));
     if (id && id !== state.selected && !id.startsWith("finding-")) select(id);
   });
-  for (const k of ["colors", "font"]) {   // temporary: lets the look be compared side by side
-    const sel = $(`look-${k}`);
-    sel.value = document.documentElement.dataset[k];
-    sel.addEventListener("change", () => { document.documentElement.dataset[k] = sel.value; localStorage.setItem(`look-${k}`, sel.value); });
-  }
   const savedName = localStorage.getItem("reviewer");
   if (savedName) $("reviewer").value = savedName;
   $("reviewer").addEventListener("input", () => localStorage.setItem("reviewer", reviewer()));
