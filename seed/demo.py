@@ -5,6 +5,8 @@ python -m seed.demo             press Enter to send each payment
 python -m seed.demo --pause 8   send the next one 8 seconds after each decision
 python -m seed.demo --batch     send the 100 payments in seed/batch100.json at once, 6 at a time,
                                 and print a summary: cleared, held, wrongly held, missed, time
+python -m seed.demo --strictness   send the 5 payments in seed/strictness_demo.json, then print what
+                                the gate decides for each at loose, standard and strict
 
 It starts its own worker with RESEARCH_MODE=cache_only, so web search is served from disk
 and never touches the venue Wi-Fi. Gemini, MongoDB and Cognee still need a connection.
@@ -42,13 +44,14 @@ PAGE_URL = "http://127.0.0.1:8000"
 DECISION_TIMEOUT_S = 90
 BATCH_FILE = Path(__file__).parent / "batch100.json"
 BATCH_PARALLEL = 6
+STRICTNESS_FILE = Path(__file__).parent / "strictness_demo.json"
 BATCH_TIMEOUT_S = 1200
 MEMORY_TIMEOUT_S = 60
 
 
-def start_worker(parallel: int | None = None, quiet: bool = False) -> subprocess.Popen:
+def start_worker(parallel: int | None = None, quiet: bool = False, extra_env: dict | None = None) -> subprocess.Popen:
     """Our own worker, in cache mode. Its [worker] lines are echoed so the wake time shows."""
-    env = {**os.environ, "RESEARCH_MODE": "cache_only", "PYTHONUNBUFFERED": "1"}
+    env = {**os.environ, "RESEARCH_MODE": "cache_only", "PYTHONUNBUFFERED": "1", **(extra_env or {})}
     if parallel:
         env["WORKER_PARALLEL"] = str(parallel)
     proc = subprocess.Popen([sys.executable, "-m", "app.worker"], cwd=config.ROOT, env=env,
@@ -165,6 +168,53 @@ def run_batch() -> None:
           f"{elapsed / max(len(cases), 1):.1f}s each at {BATCH_PARALLEL} in parallel", flush=True)
 
 
+def run_strictness() -> None:
+    """Investigate the five payments once, then put each one's computed facts through the gate at
+    all three settings. The facts do not depend on the setting, so only the gate's answer can differ."""
+    from app import gate
+
+    data = json.loads(STRICTNESS_FILE.read_text())
+    entries, near = data["payments"], data["nearest_list_entry"]
+    seed.main()
+    sender = seed.load_cases()["sender"]["party_id"]
+    db.parties().insert_many([dict(e["recipient"]) for e in entries])
+    print("Starting the worker in cache mode...", flush=True)
+    # Memory is off for this run: the five payees share a name, so each would link to the one before.
+    worker = start_worker(quiet=True, extra_env={"CASE_MEMORY": "off", "STRICTNESS": "standard"})
+    ids = ["C-" + e["payment"]["payment_id"].split("-")[-1] for e in entries]
+    try:
+        db.payments().insert_many([{**e["payment"], "sender_party_id": sender,
+                                    "recipient_party_id": e["recipient"]["party_id"],
+                                    "created_at": datetime.now(timezone.utc), "status": "received"} for e in entries])
+        print(f"Sent {len(entries)} payments. Waiting for the investigations...", flush=True)
+        wait_for(lambda: db.cases().count_documents({"case_id": {"$in": ids}}) == len(ids), DECISION_TIMEOUT_S * 2)
+    finally:
+        worker.terminate()
+
+    name = entries[0]["recipient"]["name"]
+    print(f"\nPayee name on all five: {name}. Nearest list entry: {near['name']} (entry {near['ent_num']}, "
+          f"also known as {near['alias']}), born {near['dob']}, nationality {near['nationality']}, "
+          f"name score {near['name_score']}.\n", flush=True)
+    unexpected = 0
+    for e, case_id in zip(entries, ids):
+        r, case = e["recipient"], db.cases().find_one({"case_id": case_id})
+        print(f"{e['id']}  {r['city']}, {r['country']} | date of birth: {r['dob'] or 'none on record'} | "
+              f"nationality: {r['nationality'] or 'none on record'}", flush=True)
+        if not case or not case.get("gate_facts"):
+            print("    Not investigated in time, so the payment is not released at any setting.", flush=True)
+            unexpected += 1
+            continue
+        for level in ("loose", "standard", "strict"):
+            d = gate.decide(case["gate_facts"], strictness=level)
+            ok = d["tier"] == e["expected"][level]
+            unexpected += not ok
+            print(f"    {level:9}{d['tier']:11}({d['rule']})" + ("" if ok else f"   << expected {e['expected'][level]}"), flush=True)
+        print(f"    {e['why']}", flush=True)
+    print("\nEach payment was investigated once. The same computed facts then went through the gate at each "
+          "setting.\n" + ("Every decision matched what the file expects." if not unexpected
+                          else f"{unexpected} decisions differ from what the file expects."), flush=True)
+
+
 def main() -> None:
     pause = float(sys.argv[sys.argv.index("--pause") + 1]) if "--pause" in sys.argv else None
     running = subprocess.run(["pgrep", "-f", "app.worker"], capture_output=True, text=True).stdout.split()
@@ -174,6 +224,9 @@ def main() -> None:
 
     if "--batch" in sys.argv:
         run_batch()
+        return
+    if "--strictness" in sys.argv:
+        run_strictness()
         return
 
     data = seed.load_cases()

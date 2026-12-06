@@ -1,0 +1,558 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Who owns this company?</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg: #f4f5f6; --panel: #fff; --ink: #17233c; --muted: #6b6f76; --line: #e3e3de;
+    --red: #b42318; --red-bg: #fde8e6; --amber: #9a6200; --amber-bg: #fdf1dc; --green: #1f7a4d; --green-bg: #e5f3eb;
+    --accent: #4659a0; --nav: #17293f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); background: var(--bg); }
+  .topbar { display: flex; align-items: center; gap: 16px; padding: 12px 24px; background: var(--nav); color: #fff; }
+  .topbar a { color: #b1c0ff; text-decoration: none; font-size: 13px; }
+  .topbar a:hover { color: #fff; }
+  .topbar .brand { font-weight: 600; font-size: 15px; color: #fff; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px; }
+  h1 { font-family: Georgia, serif; font-weight: 500; font-size: 30px; letter-spacing: -.02em; margin: 0 0 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin-bottom: 16px; }
+  .controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+  label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  select, input, button { font: inherit; padding: 7px 10px; border: 1px solid #d5d8de; border-radius: 8px; background: #fff; color: var(--ink); }
+  input:focus, select:focus { outline: 2px solid #b1c0ff; border-color: var(--accent); }
+  input[type=number] { width: 80px; }
+  button { cursor: pointer; background: var(--nav); color: #fff; border-color: var(--nav); font-weight: 600; }
+  button:hover { background: #22395a; }
+  button:disabled { opacity: .5; cursor: default; }
+  .search { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+  .search #ukno { flex: 1 1 420px; max-width: 560px; font-size: 16px; padding: 11px 14px; }
+  .search #runlive { font-size: 15px; padding: 11px 22px; }
+  #results { list-style: none; margin: 10px 0 0; padding: 0; max-width: 560px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  #results li { padding: 9px 14px; border-bottom: 1px solid #eef0f3; cursor: pointer; background: #fff; }
+  #results li:last-child { border-bottom: 0; }
+  #results li:hover, #results li:focus { background: #f1f4fd; outline: none; }
+  #results .meta { color: var(--muted); font-size: 12px; }
+  details.examples { margin-top: 12px; }
+  details.examples summary, details.risk summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  details.examples .controls { margin: 10px 0 0; }
+  #verdict:empty { display: none; }
+  #verdict { border-left: 5px solid var(--line); }
+  #verdict.blocked { border-left-color: var(--red); background: linear-gradient(90deg, var(--red-bg), #fff 40%); }
+  #verdict.unsure { border-left-color: var(--amber); background: linear-gradient(90deg, var(--amber-bg), #fff 40%); }
+  #verdict.not_blocked { border-left-color: var(--green); background: linear-gradient(90deg, var(--green-bg), #fff 40%); }
+  #verdict .v { font-family: Georgia, serif; font-size: 28px; font-weight: 500; letter-spacing: -.02em; }
+  #verdict .v.blocked { color: var(--red); }
+  #verdict .v.unsure { color: var(--amber); }
+  #verdict .v.not_blocked { color: var(--green); }
+  #verdict .live-info { color: var(--muted); margin-top: 4px; font-size: 13px; }
+  #verdict ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); font-size: 13px; }
+  .main { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .main { grid-template-columns: 1fr; } }
+  #graph { min-height: 200px; border: 1px solid var(--line); border-radius: 10px; overflow: auto;
+    background-color: #f6f8fd; background-image: radial-gradient(#c9d3ea 1px, transparent 1px); background-size: 16px 16px; }
+  #graph svg { display: block; margin: 0 auto; }
+  .side { display: flex; flex-direction: column; gap: 16px; }
+  #detail:empty { display: none; }
+  #detail h3 { margin: 0 0 6px; font-size: 15px; }
+  #detail dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13px; }
+  #detail dt { color: var(--muted); }
+  #detail dd { margin: 0; overflow-wrap: anywhere; }
+  #log { margin: 0; padding: 0; list-style: none; font-size: 12px; max-height: 420px; overflow: auto; }
+  #log li { padding: 5px 0; border-bottom: 1px solid #eef0f3; color: var(--muted); }
+  #log li.last { font-weight: 600; color: var(--ink); }
+
+  .node { cursor: pointer; }
+  .node rect.box { fill: #fff; stroke: #c3c9d6; stroke-width: 1; filter: url(#shadow); transition: opacity .3s, stroke .2s; }
+  .node rect.stripe { fill: #9aa6c8; }
+  .node circle.icon { fill: #eef1fb; stroke: #c3c9d6; }
+  .node text { font-size: 12px; fill: var(--ink); font-weight: 600; }
+  .node text.glyph { font-size: 11px; fill: var(--accent); text-anchor: middle; font-weight: 700; }
+  .node text.sub { font-size: 10.5px; fill: var(--muted); font-weight: 400; }
+  .node text.sdn { font-size: 10px; fill: var(--red); font-weight: 600; }
+  .node.sanctioned rect.box { fill: var(--red-bg); stroke: var(--red); stroke-width: 1.5; }
+  .node.sanctioned rect.stripe, .node.blocked rect.stripe { fill: var(--red); }
+  .node.sanctioned circle.icon { fill: var(--red); stroke: var(--red); }
+  .node.sanctioned text.glyph { fill: #fff; }
+  .node.sanctioned text, .node.blocked text.sub { fill: var(--red); }
+  .node.blocked rect.box { stroke: var(--red); stroke-width: 2.2; }
+  .node.unsure rect.box, .node.stopped rect.box { stroke: var(--amber); stroke-dasharray: 5 3; }
+  .node.unsure rect.stripe, .node.stopped rect.stripe { fill: #d99a2b; }
+  .node.clear rect.stripe { fill: var(--green); }
+  .node.hidden { opacity: .1; }
+  .node.untraced { opacity: .45; }
+  .node.untraced rect.box { stroke-dasharray: 2 3; }
+  .node.risk rect.box { stroke: #d98e04; stroke-dasharray: 5 3; stroke-width: 2; }
+  .node:hover rect.box, .node.selected rect.box { stroke: var(--accent); stroke-width: 2.5; }
+  .node.selected rect.box { stroke-dasharray: none; }
+
+  .edge path { fill: none; stroke: #8e98b0; stroke-width: 1.4; transition: opacity .3s, stroke .2s; }
+  .edge.hidden { opacity: .06; }
+  .edge.cycle path { stroke-dasharray: 4 3; }
+  .edge.trigger path { stroke: var(--red); stroke-width: 2.8; stroke-dasharray: 8 5; animation: flow 1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -13; } }
+  .edge rect.pill { fill: #fff; stroke: #c3c9d6; }
+  .edge text { font-size: 11px; fill: var(--ink); text-anchor: middle; font-weight: 600; }
+  .edge.trigger rect.pill { stroke: var(--red); fill: var(--red-bg); }
+  .edge.trigger text { fill: var(--red); }
+  .edge.untraced { opacity: .3; }
+  svg.focus .node:not(.lit) { opacity: .25; }
+  svg.focus .edge:not(.lit) { opacity: .12; }
+  svg.focus .edge.lit path { stroke: var(--accent); stroke-width: 2.4; }
+  details.risk ul { margin: 8px 0 0; padding-left: 18px; font-size: 13px; }
+</style>
+</head>
+<body>
+<header class="topbar"><span class="brand">Sanctions investigator</span><a id="back" href="#" hidden>&larr; Dashboard</a></header>
+<div class="wrap">
+<h1>Who owns this company?</h1>
+<div class="card">
+<div class="search">
+  <input id="ukno" type="text" placeholder="UK company name or number" autocomplete="off" aria-label="UK company name or number">
+  <button id="runlive">Trace</button>
+  <label class="depth">Max depth <input id="depth" type="number" min="0" max="50" value="10"></label>
+</div>
+<ul id="results" hidden></ul>
+<details class="examples">
+  <summary>Examples</summary>
+  <div class="controls">
+    <label>Company <select id="company"></select></label>
+    <button id="run">Trace</button>
+  </div>
+</details>
+</div>
+<div id="verdict" class="card"></div>
+<div class="main">
+  <div id="graph"></div>
+  <div class="side">
+    <div id="detail" class="card"></div>
+    <div class="card"><ol id="log"></ol></div>
+  </div>
+</div>
+<details class="risk" id="risk" hidden>
+  <summary>Risk signals (not used in decision)</summary>
+  <ul id="risk-list"></ul>
+</details>
+</div>
+
+<script>
+(function () {
+  var NS = "http://www.w3.org/2000/svg";
+  var BOX_W = 210, BOX_H = 62, GAP_X = 40, GAP_Y = 118, PAD = 24, STEP_MS = 550;
+  var companySel = document.getElementById("company");
+  var depthIn = document.getElementById("depth");
+  var runBtn = document.getElementById("run");
+  var verdictEl = document.getElementById("verdict");
+  var graphEl = document.getElementById("graph");
+  var logEl = document.getElementById("log");
+  var timer = null, runId = 0;
+
+  function el(name, attrs, parent) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  function pct(lo, hi) { return lo === hi ? lo + "%" : lo + "-" + hi + "%"; }
+
+  function layout(graph, targetId) {
+    var level = {}, queue = [targetId], owners = {};
+    level[targetId] = 0;
+    graph.edges.forEach(function (e) { (owners[e.owned] = owners[e.owned] || []).push(e.owner); });
+    while (queue.length) {
+      var n = queue.shift();
+      (owners[n] || []).forEach(function (o) {
+        if (!(o in level)) { level[o] = level[n] + 1; queue.push(o); }
+      });
+    }
+    var max = 0, layers = {};
+    graph.nodes.forEach(function (n) {
+      var l = level[n.id] || 0;
+      max = Math.max(max, l);
+      (layers[l] = layers[l] || []).push(n);
+    });
+    var widest = 0;
+    for (var l in layers) widest = Math.max(widest, layers[l].length);
+    var width = Math.max(widest * (BOX_W + GAP_X) - GAP_X + PAD * 2, 360);
+    var height = (max + 1) * BOX_H + max * (GAP_Y - BOX_H) + PAD * 2;
+    var pos = {};
+    for (var lv = 0; lv <= max; lv++) {
+      var row = layers[lv] || [];
+      if (lv > 0) {
+        row.sort(function (a, b) { return bary(a.id) - bary(b.id); });
+      }
+      var total = row.length * (BOX_W + GAP_X) - GAP_X;
+      row.forEach(function (n, i) {
+        pos[n.id] = {
+          x: (width - total) / 2 + i * (BOX_W + GAP_X) + BOX_W / 2,
+          y: PAD + (max - lv) * GAP_Y + BOX_H / 2,
+          level: lv
+        };
+      });
+    }
+    function bary(id) {
+      var xs = [];
+      graph.edges.forEach(function (e) {
+        if (e.owner === id && pos[e.owned]) xs.push(pos[e.owned].x);
+      });
+      return xs.length ? xs.reduce(function (a, b) { return a + b; }, 0) / xs.length : width / 2;
+    }
+    return { pos: pos, width: width, height: height };
+  }
+
+  function edgeGeometry(e, pos) {
+    var a = pos[e.owner], b = pos[e.owned];
+    var forward = a.y < b.y;
+    var x1 = a.x, y1 = forward ? a.y + BOX_H / 2 : a.y - BOX_H / 2;
+    var x2 = b.x, y2 = forward ? b.y - BOX_H / 2 : b.y + BOX_H / 2;
+    var span = Math.abs(a.level - b.level);
+    var bend = 0;
+    if (!forward) bend = 60;
+    else if (span > 1) bend = (a.x <= b.x ? -1 : 1) * 50;
+    else if (a.y === b.y) bend = 60;
+    var mx = (x1 + x2) / 2, my = (y1 + y2) / 2;
+    var dx = x2 - x1, dy = y2 - y1, len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var cx = mx + (-dy / len) * bend, cy = my + (dx / len) * bend;
+    var t = 0.35;
+    var lx = (1 - t) * (1 - t) * x1 + 2 * (1 - t) * t * cx + t * t * x2;
+    var ly = (1 - t) * (1 - t) * y1 + 2 * (1 - t) * t * cy + t * t * y2;
+    return { d: "M" + x1 + "," + y1 + " Q" + cx + "," + cy + " " + x2 + "," + y2, lx: lx, ly: ly + 4 };
+  }
+
+  function draw(data) {
+    var graph = data.graph;
+    var lay = layout(graph, data.company_id);
+    graphEl.innerHTML = "";
+    var svg = el("svg", { width: lay.width, height: lay.height, viewBox: "0 0 " + lay.width + " " + lay.height }, graphEl);
+    var defs = el("defs", {}, svg);
+    var f = el("filter", { id: "shadow", x: "-10%", y: "-10%", width: "130%", height: "150%" }, defs);
+    el("feDropShadow", { dx: 0, dy: 2, stdDeviation: 3, "flood-color": "#1b2a4a", "flood-opacity": 0.12 }, f);
+    ["", "-red"].forEach(function (s) {
+      var m = el("marker", { id: "arrow" + s, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, defs);
+      el("path", { d: "M0,0 L10,5 L0,10 z", fill: s ? "#b42318" : "#8e98b0" }, m);
+    });
+    var edgeEls = {}, nodeEls = {};
+    graph.edges.forEach(function (e) {
+      var g = el("g", { "class": "edge hidden" }, svg);
+      var geo = edgeGeometry(e, lay.pos);
+      var p = el("path", { d: geo.d, "marker-end": "url(#arrow)" }, g);
+      var label = pct(e.pct_low, e.pct_high);
+      var pw = label.length * 6.6 + 14;
+      el("rect", { "class": "pill", x: geo.lx - pw / 2, y: geo.ly - 14, width: pw, height: 19, rx: 9.5 }, g);
+      var t = el("text", { x: geo.lx, y: geo.ly }, g);
+      t.textContent = label;
+      edgeEls[e.owner + "|" + e.owned] = { g: g, path: p, e: e };
+    });
+    graph.nodes.forEach(function (n) {
+      var p = lay.pos[n.id];
+      var g = el("g", { "class": "node hidden " + n.kind + (n.sanctioned ? " sanctioned" : ""), transform: "translate(" + (p.x - BOX_W / 2) + "," + (p.y - BOX_H / 2) + ")" }, svg);
+      var person = n.kind === "person";
+      el("rect", { "class": "box", width: BOX_W, height: BOX_H, rx: person ? BOX_H / 2 : 10 }, g);
+      if (!person) el("rect", { "class": "stripe", x: 0, y: 8, width: 4, height: BOX_H - 16, rx: 2 }, g);
+      el("circle", { "class": "icon", cx: 26, cy: BOX_H / 2, r: 14 }, g);
+      var glyph = el("text", { x: 26, y: BOX_H / 2 + 4, "class": "glyph" }, g);
+      glyph.textContent = person ? (n.name.split(/\s+/).map(function (w) { return w[0] || ""; }).join("").slice(0, 2).toUpperCase()) : (n.listed ? "LS" : "Co");
+      var name = el("text", { x: 48, y: 22 }, g);
+      name.textContent = n.name.length > 24 ? n.name.slice(0, 23) + "\u2026" : n.name;
+      var sub = el("text", { x: 48, y: 38, "class": "sub" }, g);
+      sub.textContent = n.unchecked ? "sanctions not checked" : (n.possible_match ? "possible match, DOB not confirmed" : (n.sanctioned ? "sanctioned" : n.kind));
+      var sdnLine = el("text", { x: 48, y: 52, "class": "sdn" }, g);
+      if (n.sdn_match) {
+        var m = n.sdn_match;
+        sdnLine.textContent = "SDN " + m.uid + " " + (m.name.length > 18 ? m.name.slice(0, 17) + "\u2026" : m.name) + " " + m.score + (m.dob === "confirmed" ? " DOB ok" : (m.dob === "not_confirmed" ? " DOB ?" : ""));
+      }
+      var title = el("title", {}, g);
+      title.textContent = n.name + " (" + n.id + ")" + (n.source ? " - " + n.source : "") +
+        (n.sdn_match ? "\nSDN match: " + n.sdn_match.name + " (" + n.sdn_match.type + ", " + n.sdn_match.programs + "), matched on " + n.sdn_match.matched_on + ", score " + n.sdn_match.score + ", DOB " + n.sdn_match.dob + (n.sdn_match.sdn_birth_year ? " (SDN " + n.sdn_match.sdn_birth_year + ")" : "") : "");
+      nodeEls[n.id] = { g: g, sub: sub, node: n };
+    });
+    var view = { edges: edgeEls, nodes: nodeEls, svg: svg, state: {} };
+    Object.keys(nodeEls).forEach(function (id) { nodeEls[id].view = view; });
+    Object.keys(nodeEls).forEach(function (id) {
+      var g = nodeEls[id].g;
+      g.addEventListener("mouseenter", function () { focusNode(view, id); });
+      g.addEventListener("mouseleave", function () { focusNode(view, null); });
+      g.addEventListener("click", function () { selectNode(view, id); });
+    });
+    return view;
+  }
+
+  function focusNode(view, id) {
+    view.svg.classList.toggle("focus", !!id);
+    Object.keys(view.nodes).forEach(function (k) { view.nodes[k].g.classList.toggle("lit", k === id); });
+    Object.keys(view.edges).forEach(function (k) {
+      var e = view.edges[k], on = !!id && (e.e.owner === id || e.e.owned === id);
+      e.g.classList.toggle("lit", on);
+      if (on) { view.nodes[e.e.owner] && view.nodes[e.e.owner].g.classList.add("lit"); view.nodes[e.e.owned] && view.nodes[e.e.owned].g.classList.add("lit"); }
+    });
+  }
+
+  function selectNode(view, id) {
+    Object.keys(view.nodes).forEach(function (k) { view.nodes[k].g.classList.toggle("selected", k === id); });
+    var n = view.nodes[id].node, st = view.state[id];
+    var box = document.getElementById("detail");
+    box.innerHTML = "";
+    var h = document.createElement("h3"); h.textContent = n.name; box.appendChild(h);
+    var dl = document.createElement("dl");
+    function row(k, v) { if (v === undefined || v === null || v === "") return; var dt = document.createElement("dt"); dt.textContent = k; var dd = document.createElement("dd"); dd.textContent = v; dl.appendChild(dt); dl.appendChild(dd); }
+    row("Type", n.kind);
+    row("Status", st ? (n.sanctioned ? "sanctioned" : STATUS[st.status] || st.status) : "not reached");
+    if (st && st.status !== "listed_company") row("Sanctioned stake", pct(st.low, st.high));
+    var owners = [], owns = [];
+    Object.keys(view.edges).forEach(function (k) {
+      var e = view.edges[k].e;
+      if (e.owned === id && view.nodes[e.owner]) owners.push(view.nodes[e.owner].node.name + " " + pct(e.pct_low, e.pct_high));
+      if (e.owner === id && view.nodes[e.owned]) owns.push(pct(e.pct_low, e.pct_high) + " of " + view.nodes[e.owned].node.name);
+    });
+    row("Owned by", owners.join("; "));
+    row("Owns", owns.join("; "));
+    if (n.sdn_match) row("SDN match", n.sdn_match.name + " (" + n.sdn_match.uid + "), score " + n.sdn_match.score + ", DOB " + n.sdn_match.dob);
+    row("Source", n.source);
+    row("ID", n.id);
+    box.appendChild(dl);
+  }
+
+  function addLog(text, last) {
+    Array.prototype.forEach.call(logEl.querySelectorAll(".last"), function (x) { x.classList.remove("last"); });
+    var li = document.createElement("li");
+    li.textContent = text;
+    if (last !== false) li.className = "last";
+    logEl.appendChild(li);
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  function revealEdge(view, via, cycle) {
+    if (!via) return;
+    var e = view.edges[via.owner + "|" + via.owned];
+    if (!e) return;
+    e.g.classList.remove("hidden");
+    if (cycle) e.g.classList.add("cycle");
+  }
+
+  var STATUS = { blocked: "blocked", possibly_blocked: "possibly blocked", not_blocked: "not blocked", listed_company: "listed company" };
+
+  function setStatus(n, s) {
+    if (n.view) n.view.state[n.node.id] = s;
+    n.g.classList.remove("blocked", "unsure", "clear");
+    if (s.status === "not_blocked" || s.status === "listed_company") n.g.classList.add("clear");
+    if (s.status === "blocked" && !n.node.sanctioned) n.g.classList.add("blocked");
+    if (s.status === "possibly_blocked") n.g.classList.add("unsure");
+    n.sub.textContent = (n.node.sanctioned ? "sanctioned" : STATUS[s.status]) + (s.status === "listed_company" ? "" : " " + pct(s.low, s.high));
+  }
+
+  function applyStep(view, data, s) {
+    var n = view.nodes[s.node];
+    var name = n ? n.node.name : s.node;
+    if (s.action === "cycle") {
+      revealEdge(view, s.via, true);
+      addLog("Cycle: " + name + " already on this path, skipped");
+      return;
+    }
+    if (s.action === "unaccounted") {
+      addLog(name + ": " + s.pct + "% of the stake is unaccounted for");
+      return;
+    }
+    revealEdge(view, s.via, false);
+    n.g.classList.remove("hidden");
+    var stake = s.via ? " (" + pct(s.via.pct_low, s.via.pct_high) + ")" : "";
+    if (s.action === "visit") {
+      addLog("Check " + name + stake);
+    } else if (s.action === "sanctioned") {
+      setStatus(n, s);
+      addLog(name + " is on the sanctions list" + stake);
+    } else if (s.action === "listed") {
+      setStatus(n, s);
+      addLog(name + " is a listed company: " + s.detail);
+    } else if (s.action === "clear") {
+      setStatus(n, s);
+      addLog(name + " is not sanctioned" + stake);
+    } else if (s.action === "stop") {
+      n.g.classList.add("stopped");
+      setStatus(n, s);
+      var why = { max_depth: "max depth reached", no_owner_data: "no owner data", sanctions_not_checked: "sanctions not checked", possible_match: "possible name match, DOB not confirmed" }[s.reason] || s.detail;
+      if (s.reason === "sanctions_not_checked") n.sub.textContent = "sanctions not checked";
+      if (s.reason === "possible_match") n.sub.textContent = "possible match, DOB not confirmed";
+      addLog("Stopped at " + name + ": " + why);
+    } else if (s.action === "resolve") {
+      setStatus(n, s);
+      addLog(name + ": " + STATUS[s.status] + ", sanctioned stake " + pct(s.low, s.high));
+    }
+  }
+
+  function finish(view, data) {
+    var pathEdges = {};
+    data.triggering_paths.forEach(function (p) {
+      for (var i = 0; i < p.length - 1; i++) pathEdges[p[i] + "|" + p[i + 1]] = true;
+    });
+    for (var k in pathEdges) if (view.edges[k]) view.edges[k].g.classList.add("trigger");
+    for (var id in view.nodes) {
+      if (view.nodes[id].g.classList.contains("hidden")) {
+        view.nodes[id].g.classList.remove("hidden");
+        view.nodes[id].g.classList.add("untraced");
+      }
+    }
+    for (var ek in view.edges) {
+      if (view.edges[ek].g.classList.contains("hidden")) {
+        view.edges[ek].g.classList.remove("hidden");
+        view.edges[ek].g.classList.add("untraced");
+      }
+    }
+    var label = { blocked: "Blocked", unsure: "Unsure", not_blocked: "Not blocked" }[data.verdict];
+    var html = '<div class="v ' + data.verdict + '"></div><div class="stake"></div>';
+    verdictEl.innerHTML = html;
+    verdictEl.className = "card " + data.verdict;
+    verdictEl.querySelector(".v").textContent = label;
+    verdictEl.querySelector(".stake").textContent = "Sanctioned stake " + pct(data.sanctioned_pct_low, data.sanctioned_pct_high) + ", max depth " + data.max_depth;
+    if (data.live) {
+      var info = document.createElement("div");
+      info.className = "live-info";
+      var sl = data.sanctions_list;
+      info.textContent = data.registry_note + ". " + (sl.checked
+        ? "Sanctions list: " + sl.source + ", " + sl.entries + " entries, fetched " + new Date(sl.fetched_at * 1000).toISOString().slice(0, 10) + (sl.warning ? " (" + sl.warning + ")" : "") + "."
+        : "Sanctions not checked: " + sl.error + ".");
+      verdictEl.appendChild(info);
+    }
+    if (data.notes && data.notes.length) {
+      var nl = document.createElement("ul");
+      data.notes.forEach(function (t) {
+        var li = document.createElement("li");
+        li.textContent = t;
+        nl.appendChild(li);
+      });
+      verdictEl.appendChild(nl);
+    }
+    if (data.stopped.length) {
+      var ul = document.createElement("ul");
+      data.stopped.forEach(function (r) {
+        var li = document.createElement("li");
+        li.textContent = r;
+        ul.appendChild(li);
+      });
+      verdictEl.appendChild(ul);
+    }
+    runBtn.disabled = false;
+  }
+
+  function showRisk(view, signals) {
+    var list = document.getElementById("risk-list");
+    list.innerHTML = "";
+    var any = false;
+    for (var id in signals) {
+      if (!view.nodes[id]) continue;
+      any = true;
+      view.nodes[id].g.classList.add("risk");
+      signals[id].forEach(function (r) {
+        var li = document.createElement("li");
+        li.appendChild(document.createTextNode(r.name + " matches "));
+        var a = document.createElement("a");
+        if (/^https?:\/\//i.test(r.url || "")) a.href = r.url;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = r.matched_entity;
+        li.appendChild(a);
+        li.appendChild(document.createTextNode(", " + r.dataset + ", score " + r.score));
+        list.appendChild(li);
+      });
+    }
+    document.getElementById("risk").hidden = !any;
+  }
+
+  function run(live) {
+    if (timer) clearTimeout(timer);
+    var my = ++runId;
+    runBtn.disabled = true;
+    logEl.innerHTML = "";
+    verdictEl.innerHTML = "";
+    verdictEl.className = "card";
+    document.getElementById("detail").innerHTML = "";
+    var depth = parseInt(depthIn.value, 10);
+    if (isNaN(depth) || depth < 0) { depth = 10; depthIn.value = 10; }
+    var url;
+    if (live === true) {
+      var num = document.getElementById("ukno").value.trim();
+      if (!num) { runBtn.disabled = false; return; }
+      if (!/^[A-Za-z]{0,2}\d{6,8}$/.test(num.replace(/\s/g, ""))) { runBtn.disabled = false; search(num); return; }
+      resultsEl.hidden = true;
+      url = "api/trace/live/" + encodeURIComponent(num) + "?max_depth=" + depth;
+    } else {
+      url = "api/trace/" + encodeURIComponent(companySel.value) + "?max_depth=" + depth;
+    }
+    fetch(url)
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (my !== runId) return;
+        if (data.error) { verdictEl.textContent = data.error; runBtn.disabled = false; return; }
+        var view = draw(data);
+        document.getElementById("risk").hidden = true;
+        {
+          fetch(data.live ? "api/risk/live/" + encodeURIComponent(document.getElementById("ukno").value.trim().replace(/\s/g, "")) : "api/risk/" + encodeURIComponent(data.company_id))
+            .then(function (r) { return r.json(); })
+            .then(function (r) { if (my === runId && r.signals) showRisk(view, r.signals); })
+            .catch(function () {});
+        }
+        var i = 0;
+        (function next() {
+          if (my !== runId) return;
+          if (i >= data.steps.length) { finish(view, data); return; }
+          applyStep(view, data, data.steps[i++]);
+          timer = setTimeout(next, STEP_MS);
+        })();
+      })
+      .catch(function (err) { verdictEl.textContent = String(err); runBtn.disabled = false; });
+  }
+
+  (function () {
+    var back = document.getElementById("back");
+    var h = location.hostname, local = h === "localhost" || h === "127.0.0.1";
+    var ref = document.referrer && /^https?:/.test(document.referrer) ? new URL(document.referrer).origin + "/" : "";
+    back.href = ref && ref.indexOf(":8001") < 0 ? ref : (local ? location.protocol + "//" + h + ":8000/" : location.href.replace("8001--", "8000--").split("?")[0].split("#")[0]);
+    back.hidden = false;
+  })();
+  var resultsEl = document.getElementById("results");
+  function search(q) {
+    resultsEl.hidden = false;
+    resultsEl.innerHTML = "<li class=\"meta\">Searching</li>";
+    fetch("api/search?q=" + encodeURIComponent(q))
+      .then(function (r) { return r.json(); })
+      .then(function (items) {
+        resultsEl.innerHTML = "";
+        if (items.error) { resultsEl.innerHTML = "<li class=\"meta\"></li>"; resultsEl.firstChild.textContent = items.error; return; }
+        if (!items.length) { resultsEl.innerHTML = "<li class=\"meta\">No UK companies found</li>"; return; }
+        items.forEach(function (it) {
+          var li = document.createElement("li");
+          li.tabIndex = 0;
+          var name = document.createElement("div");
+          name.textContent = it.name;
+          var meta = document.createElement("div");
+          meta.className = "meta";
+          meta.textContent = it.number + " · " + (it.status || "") + (it.address ? " · " + it.address : "");
+          li.appendChild(name); li.appendChild(meta);
+          function pick() { document.getElementById("ukno").value = it.number; resultsEl.hidden = true; run(true); }
+          li.addEventListener("click", pick);
+          li.addEventListener("keydown", function (e) { if (e.key === "Enter") pick(); });
+          resultsEl.appendChild(li);
+        });
+      })
+      .catch(function () { resultsEl.innerHTML = "<li class=\"meta\">Search failed</li>"; });
+  }
+
+  var liveBtn = document.getElementById("runlive");
+  runBtn.addEventListener("click", function () { run(false); });
+  liveBtn.addEventListener("click", function () { run(true); });
+  companySel.addEventListener("change", function () { run(false); });
+  depthIn.addEventListener("keydown", function (e) { if (e.key === "Enter") run(!!document.getElementById("ukno").value.trim()); });
+  document.getElementById("ukno").addEventListener("keydown", function (e) { if (e.key === "Enter") run(true); });
+
+  fetch("api/companies").then(function (r) { return r.json(); }).then(function (list) {
+    list.forEach(function (c) {
+      var o = document.createElement("option");
+      o.value = c.id;
+      o.textContent = c.name + (c.note ? " - " + c.note : "");
+      companySel.appendChild(o);
+    });
+    document.getElementById("ukno").focus();
+  });
+})();
+</script>
+</body>
+</html>
