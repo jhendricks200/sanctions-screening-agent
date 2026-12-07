@@ -4,7 +4,7 @@ Clearhold screens payments for sanctions exposure as they arrive. A Gemini agent
 
 We built it in one day at the Agentic Finance Hack in New York on 5 December 2026, where it was one of five finalists.
 
-![Clearhold landing page with a sample payment flowing from payer to payee and stopping on hold](docs/images/landing.jpg)
+![Clearhold landing page: a sanctioned owner with a 60 percent stake stops the sample payment](docs/images/landing.jpg)
 
 ![The Cyto Cord case in the reviewer desk: Valerii Copeichin, a listed person, owns 60 percent of the payee, so the payment is stopped under the 50 Percent Rule](docs/images/cyto-cord-case.png)
 
