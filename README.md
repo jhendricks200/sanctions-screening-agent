@@ -4,6 +4,8 @@ Clearhold screens payments for sanctions exposure as they arrive. A Gemini agent
 
 We built it in one day at the Agentic Finance Hack in New York on 5 December 2026, where it was one of five finalists.
 
+![The Cyto Cord case in the reviewer desk: Valerii Copeichin, a listed person, owns 60 percent of the payee, so the payment is stopped under the 50 Percent Rule](docs/images/cyto-cord-case.png)
+
 ## What it catches
 
 | Case | Example from the test set | Outcome |
@@ -19,7 +21,15 @@ We built it in one day at the Agentic Finance Hack in New York on 5 December 202
 
 A separate ownership tracer, in `ownership/`, applies the 50 Percent Rule to a whole UK ownership tree. Give it a company and it walks the Companies House ownership records up through every layer, screens each owner against the OFAC list, and marks the company blocked, unsure or not blocked. It treats stakes given as bands (such as 50 to 75 percent) by their low and high ends, follows cycles safely, and calls a company unsure when an owner is cut off or missing.
 
+![The ownership tracer on a sample company: two listed people each own a holding company, and together the holdings own 55 percent of the payee](docs/images/ownership-tracer.png)
+
+The tracer example above uses the made-up companies in `ownership/sample_graph.json`.
+
 The main demo case is real. Cyto Cord Management Ltd is a UK company that is on no sanctions list and passes name screening. Its Companies House record names Valerii Copeichin, sanctioned in February 2024, as the holder of 60 of 100 shares. Clearhold finds him, holds the payment and drafts the escalation for a person.
+
+The case page shows what the model recommended next to what the gate decided, and which rule fired:
+
+![AI recommendation next to the code decision for Cyto Cord](docs/images/ai-vs-gate.png)
 
 Name screening alone misses this kind of case. In 2016 Barclays paid $2,485,890 to OFAC for processing payments for three customers that were on no list but were owned 50 percent or more by a listed Zimbabwean state company. It was the first penalty under the 50 Percent Rule ([source](https://natlawreview.com/article/ofac-announces-its-first-50-percent-rule-penalty)).
 
@@ -119,11 +129,23 @@ Everything fails closed. An agent error, a timeout, a failed lookup or a state t
 
 ## How to run
 
-Python 3.11 or newer. Copy `.env.example` to `.env` and fill in the keys.
+### Look at the dashboard with no keys
+
+`dev/mock_api.py` serves the dashboard with the saved demo cases and needs only Python, with no database, model or API keys:
+
+```bash
+python3 dev/mock_api.py . 8000
+```
+
+Then open http://localhost:8000. Payments appear one every two seconds, and the reviewer actions work against an in-memory copy that resets on restart.
+
+### Run the full system
+
+Python 3.11 or newer. Copy `.env.example` to `.env` and fill in the keys (Gemini, MongoDB Atlas, You.com, Archil, and optionally Resend).
 
 ```bash
 python3.12 -m venv .venv
-.venv/bin/pip install fastapi uvicorn jinja2 pymongo certifi rapidfuzz httpx google-genai python-dotenv pytest archil cognee==1.6.11
+.venv/bin/pip install -r requirements.txt
 ```
 
 Load the list (from the Archil disk, or from `sdn.csv` and `alt.csv` in this folder), then start the page:

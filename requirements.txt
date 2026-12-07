@@ -1,0 +1,12 @@
+fastapi
+uvicorn
+jinja2
+pymongo
+certifi
+rapidfuzz
+httpx
+google-genai
+python-dotenv
+pytest
+archil
+cognee==1.6.11
